@@ -15,7 +15,9 @@
             <li><b>Generic Spotless steps</b>: trailing whitespace, final newline and optional import order</li>
         </ul>
         Formatting can run as an <i>Action on Save</i> and can optionally replace the <i>Reformat Code</i> action
-        for configured file extensions.
+        for configured file extensions. The Spotless configuration can be read from <code>pom.xml</code> /
+        <code>build.gradle(.kts)</code>, and the plugin settings can be exported to the build file
+        (<i>Tools | Export Spotless Configuration to Build File</i>) so that CI enforces them with <code>spotlessCheck</code>.
         ]]></description>
 
     <depends>com.intellij.modules.platform</depends>
@@ -40,4 +42,11 @@
 
         <postStartupActivity implementation="de.spotlessformatplugin.actions.SpotlessReformatActionStartupActivity"/>
     </extensions>
+
+    <actions>
+        <action id="de.spotlessformatplugin.ExportBuildConfig"
+                class="de.spotlessformatplugin.actions.ExportBuildConfigAction">
+            <add-to-group group-id="ToolsMenu" anchor="last"/>
+        </action>
+    </actions>
 </idea-plugin>
