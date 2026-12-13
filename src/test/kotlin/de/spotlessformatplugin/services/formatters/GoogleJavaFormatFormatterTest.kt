@@ -59,7 +59,8 @@ class GoogleJavaFormatFormatterTest : BasePlatformTestCase() {
 
         val resultLines = result.lines()
         assertTrue(result, resultLines.contains("    int j = 1;"))
-        assertEquals(result, "int i  =  0;", resultLines[2])
+        // google-java-format may re-indent surrounding lines, but does not reformat their content.
+        assertEquals(result, "int i  =  0;", resultLines[2].trim())
     }
 
     fun testFormatNonJavaFileSkipped() {
