@@ -72,7 +72,9 @@ class SpotlessFormatConfigurable(private val project: Project) : SearchableConfi
             }
 
             row {
-                overrideReformatCheckBox = checkBox(message("settings.override.reformat")).component
+                overrideReformatCheckBox = checkBox(message("settings.override.reformat"))
+                    .comment(message("settings.override.reformat.comment"))
+                    .component
             }
 
             // The formatter settings are needed as soon as Spotless is used in any way.
