@@ -159,7 +159,7 @@ class SpotlessRunnerTest : BasePlatformTestCase() {
 
     fun testChangedLinesFromSnapshotLimitFormatting() {
         configureEclipse()
-        val psiFile = myFixture.configureByText("Test.java", "public class Test {\nint a;   \nint b;   \n}")
+        val psiFile = myFixture.configureByText("Test.java", "public class Test {\n    int a;\nint  b;   \n    int  c;   \n}")
 
         val snapshot = spotlessRunner.createSnapshot(psiFile.virtualFile)!!
         val limited = SpotlessRunner.Snapshot(
@@ -173,7 +173,7 @@ class SpotlessRunnerTest : BasePlatformTestCase() {
             changedLines = listOf(LineRange(2, 3))
         )
 
-        assertEquals("public class Test {\nint a;   \n    int b;\n}", spotlessRunner.computeFormattedText(limited))
+        assertEquals("public class Test {\n    int a;\n    int b;\n    int  c;   \n}", spotlessRunner.computeFormattedText(limited))
     }
 
     fun testOnlyChangedLinesFormatsWholeFileWhenNotUnderVcs() {

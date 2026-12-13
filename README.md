@@ -99,7 +99,7 @@ All paths can be absolute, relative to the project root, or use `$PROJECT_DIR$`.
 - **Execute Spotless on save for changed files**: When enabled, project files matching the supported extensions are formatted when you save them explicitly (for example with `Cmd+S` / `Ctrl+S`).
   > 💡 **Actions on Save**: You can also toggle this option directly under **Settings > Tools > Actions on Save > "Format changed files with Spotless"**.
 - **Only format lines changed in VCS** (off by default): On save, only the lines that differ from the VCS base revision (the lines marked in the gutter) are formatted, so unrelated code in legacy files stays untouched.
-  - **Eclipse**: the Eclipse JDT formatter only formats the regions of the changed lines.
+  - **Eclipse**: the Eclipse JDT formatter only formats the regions of the changed lines. Their indentation follows the surrounding (unchanged) code; trailing whitespace directly before a changed line is removed as well.
   - **Google Java Format**: google-java-format only formats the character ranges of the changed lines (it may still re-indent surrounding lines of the enclosing block).
   - **Generic steps**: trailing whitespace is only trimmed on changed lines; the final newline is only fixed if the end of the file changed.
   - Import ordering (import order file) and removing unused imports / sorting imports (Google Java Format) always apply to the **whole file**, because the import block cannot be sorted partially.

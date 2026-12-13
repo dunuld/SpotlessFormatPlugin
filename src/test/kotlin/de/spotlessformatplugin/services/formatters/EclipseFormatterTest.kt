@@ -248,7 +248,8 @@ class EclipseFormatterTest : BasePlatformTestCase() {
 
         val result = eclipseFormatter.format(psiFile.virtualFile, before, settings, changedLines = listOf(LineRange(5, 6)))!!
 
-        val expected = lines.toMutableList().also { it[5] = "        int j = 1;" }.joinToString("\n")
+        // Eclipse indents the changed line relative to the (unformatted) surrounding code.
+        val expected = lines.toMutableList().also { it[5] = "    int j = 1;" }.joinToString("\n")
         assertEquals(expected, result)
     }
 

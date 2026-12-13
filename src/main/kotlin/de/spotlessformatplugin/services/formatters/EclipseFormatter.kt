@@ -162,11 +162,15 @@ class EclipseFormatter(
             val textEdit = if (regions == null) {
                 codeFormatter.format(kind, rawUnix, 0, rawUnix.length, 0, "\n")
             } else {
-                // Start each region at the preceding line break: Eclipse only applies whitespace edits that lie
-                // completely inside a region, and the indentation of a line belongs to the whitespace that starts
-                // with the previous line break.
+                // Eclipse only applies whitespace edits that lie completely inside a region, and the indentation of
+                // a line belongs to the whitespace after the previous token. So each region starts before the
+                // preceding line break and its trailing spaces (which are removed as well).
                 val eclipseRegions = regions.map {
-                    val start = if (it.first > 0 && rawUnix[it.first - 1] == '\n') it.first - 1 else it.first
+                    var start = it.first
+                    if (start > 0 && rawUnix[start - 1] == '\n') {
+                        start--
+                        while (start > 0 && (rawUnix[start - 1] == ' ' || rawUnix[start - 1] == '\t')) start--
+                    }
                     Region(start, it.last + 1 - start)
                 }.toTypedArray<IRegion>()
                 codeFormatter.format(kind, rawUnix, eclipseRegions, 0, "\n")
