@@ -35,8 +35,8 @@
 
 ## 📋 Requirements
 
-- **IntelliJ IDEA**: 2025.3 (build 253) or newer. Compatibility with newer IDE versions is checked by the IntelliJ Plugin Verifier in CI.
-- **JDK** *(development only)*: 21. The IDE itself runs on its bundled JetBrains Runtime.
+- **IntelliJ IDEA**: 2026.1 (build 261) or newer. Compatibility with newer IDE versions is checked by the IntelliJ Plugin Verifier in CI.
+- **JDK** *(development only)*: 25. The IDE itself runs on its bundled JetBrains Runtime.
 - **Operating System**: macOS, Linux, or Windows.
 
 ---
