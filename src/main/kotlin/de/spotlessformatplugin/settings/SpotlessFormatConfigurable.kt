@@ -16,8 +16,10 @@ import com.intellij.ui.layout.or
 import com.intellij.ui.layout.selected
 import de.spotlessformatplugin.SpotlessBundle.message
 import de.spotlessformatplugin.services.SpotlessPaths
+import de.spotlessformatplugin.services.SpotlessStatus
 import de.spotlessformatplugin.services.formatters.EclipseFormatter
 import de.spotlessformatplugin.services.formatters.GoogleJavaFormatFormatter
+import de.spotlessformatplugin.statusbar.SpotlessStatusBarWidgetFactory
 import javax.swing.DefaultComboBoxModel
 import javax.swing.JCheckBox
 import javax.swing.JComponent
@@ -264,6 +266,9 @@ class SpotlessFormatConfigurable(private val project: Project) : SearchableConfi
         state.enableNotifications = enableNotificationsCheckBox?.isSelected ?: defaults.enableNotifications
         state.showSuccessNotifications = showSuccessNotificationsCheckBox?.isSelected ?: defaults.showSuccessNotifications
         pendingExecuteOnSave = null
+        // Show problems again after the settings changed and show or hide the status bar widget.
+        SpotlessStatus.getInstance(project).settingsChanged()
+        SpotlessStatusBarWidgetFactory.update(project)
     }
 
     override fun reset() {

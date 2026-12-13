@@ -7,6 +7,12 @@ import com.intellij.openapi.project.Project
 import de.spotlessformatplugin.SpotlessBundle
 import de.spotlessformatplugin.settings.SpotlessFormatSettings
 
+/**
+ * Shows Spotless notifications for a project. Problems are recorded in the project-level [SpotlessStatus] (shown by the
+ * status bar widget) and an identical problem is shown only once until a file was formatted successfully, the settings
+ * changed or a cooldown passed - otherwise a broken configuration would produce a balloon on every save. All instances
+ * for the same project share that state.
+ */
 class SpotlessNotifier(private val project: Project) {
 
     /** A problem with the plugin settings (missing or unreadable files etc.). */
@@ -23,11 +29,17 @@ class SpotlessNotifier(private val project: Project) {
     /** Shown only when success notifications are enabled (off by default to avoid a balloon on every save). */
     fun notifySuccess(content: String) {
         LOG.debug(content)
+        status().reportSuccess()
         if (!settings().showSuccessNotifications) return
         notify(SpotlessBundle.message("notification.title.success"), content, NotificationType.INFORMATION)
     }
 
     private fun notifyProblem(title: String, content: String, type: NotificationType) {
+        val shouldShow = status().reportProblem(SpotlessStatus.Problem(title, content, type))
+        if (!shouldShow) {
+            LOG.debug("$title (already shown): $content")
+            return
+        }
         LOG.info("$title: $content")
         if (!settings().enableNotifications) return
         notify(title, content, type)
@@ -39,6 +51,8 @@ class SpotlessNotifier(private val project: Project) {
             .createNotification(title, content, type)
             .notify(project)
     }
+
+    private fun status(): SpotlessStatus = SpotlessStatus.getInstance(project)
 
     private fun settings(): SpotlessFormatSettings.State =
         SpotlessFormatSettings.getInstance(project).state

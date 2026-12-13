@@ -38,6 +38,9 @@
                            key="notification.group.spotless"
                            bundle="messages.SpotlessBundle"/>
 
+        <statusBarWidgetFactory id="de.spotlessformatplugin.SpotlessStatus"
+                                implementation="de.spotlessformatplugin.statusbar.SpotlessStatusBarWidgetFactory"/>
+
         <postStartupActivity implementation="de.spotlessformatplugin.actions.SpotlessReformatActionStartupActivity"/>
     </extensions>
 </idea-plugin>

@@ -7,6 +7,7 @@ import com.intellij.ui.components.ActionLink
 import de.spotlessformatplugin.SpotlessBundle
 import de.spotlessformatplugin.settings.SpotlessFormatConfigurable
 import de.spotlessformatplugin.settings.SpotlessFormatSettings
+import de.spotlessformatplugin.statusbar.SpotlessStatusBarWidgetFactory
 
 class SpotlessActionOnSaveInfoProvider : ActionOnSaveInfoProvider() {
     public override fun getActionOnSaveInfos(context: ActionOnSaveContext): Collection<ActionOnSaveInfo> {
@@ -49,6 +50,7 @@ class SpotlessActionOnSaveInfo(actionOnSaveContext: ActionOnSaveContext) : Actio
             it.isExecuteOnSave = newEnabled
         }
         inMemoryEnabled = null
+        SpotlessStatusBarWidgetFactory.update(project)
     }
 
     override fun getActionLinks(): List<ActionLink> {
