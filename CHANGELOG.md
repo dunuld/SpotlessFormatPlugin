@@ -4,6 +4,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- New option "Only format lines changed in VCS" (off by default) for *Actions on Save*: only the lines changed compared to the VCS base revision are formatted (Eclipse JDT regions, google-java-format character ranges, trailing whitespace on changed lines). Import ordering stays whole-file. Files that are not under VCS are formatted completely, unchanged files are skipped.
+
 ### Changed
 
 - Requires IntelliJ IDEA 2026.1 (build 261) or newer, the first version that runs on Java 25. This is needed for Eclipse JDT Core 3.48, which requires Java 25. The project now builds with a Java 25 toolchain.

@@ -52,6 +52,16 @@ class SpotlessActionOnSaveTest : BasePlatformTestCase() {
         assertEquals("class Test {}\n", document.text)
     }
 
+    fun testOnlyChangedLinesFormatsWholeFileWithoutVcs() {
+        settings.state.formatOnlyChangedLines = true
+        val psiFile = myFixture.configureByText("Test.java", "class Test {   \n}   ")
+        val document = FileDocumentManager.getInstance().getDocument(psiFile.virtualFile)!!
+
+        updateDocument(document)
+
+        assertEquals("class Test {\n}\n", document.text)
+    }
+
     fun testSkipsUnsupportedFiles() {
         val psiFile = myFixture.configureByText("notes.txt", "text   ")
         val document = FileDocumentManager.getInstance().getDocument(psiFile.virtualFile)!!

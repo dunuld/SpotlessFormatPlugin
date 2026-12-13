@@ -41,6 +41,7 @@ class SpotlessFormatConfigurable(private val project: Project) : SearchableConfi
     private var spotlessConfigField: TextFieldWithBrowseButton? = null
     private var supportedExtensionsField: JTextField? = null
     private var executeOnSaveCheckBox: JCheckBox? = null
+    private var formatOnlyChangedLinesCheckBox: JCheckBox? = null
     private var overrideReformatCheckBox: JCheckBox? = null
     private var enableNotificationsCheckBox: JCheckBox? = null
     private var showSuccessNotificationsCheckBox: JCheckBox? = null
@@ -69,6 +70,15 @@ class SpotlessFormatConfigurable(private val project: Project) : SearchableConfi
                 executeOnSaveCheckBox = checkBox(message("settings.execute.on.save"))
                     .comment(message("settings.execute.on.save.comment"))
                     .component
+            }
+
+            indent {
+                row {
+                    formatOnlyChangedLinesCheckBox = checkBox(message("settings.only.changed.lines"))
+                        .comment(message("settings.only.changed.lines.comment"))
+                        .enabledIf(executeOnSaveCheckBox!!.selected)
+                        .component
+                }
             }
 
             row {
@@ -243,6 +253,7 @@ class SpotlessFormatConfigurable(private val project: Project) : SearchableConfi
                 spotlessConfigField?.text != state.spotlessConfigPath ||
                 supportedExtensionsField?.text != state.supportedExtensions ||
                 currentExecuteOnSave != state.executeOnSave ||
+                formatOnlyChangedLinesCheckBox?.isSelected != state.formatOnlyChangedLines ||
                 overrideReformatCheckBox?.isSelected != state.overrideReformatAction ||
                 enableNotificationsCheckBox?.isSelected != state.enableNotifications ||
                 showSuccessNotificationsCheckBox?.isSelected != state.showSuccessNotifications
@@ -260,6 +271,7 @@ class SpotlessFormatConfigurable(private val project: Project) : SearchableConfi
         state.spotlessConfigPath = spotlessConfigField?.text ?: defaults.spotlessConfigPath
         state.supportedExtensions = supportedExtensionsField?.text ?: defaults.supportedExtensions
         state.executeOnSave = executeOnSaveCheckBox?.isSelected ?: pendingExecuteOnSave ?: defaults.executeOnSave
+        state.formatOnlyChangedLines = formatOnlyChangedLinesCheckBox?.isSelected ?: defaults.formatOnlyChangedLines
         state.overrideReformatAction = overrideReformatCheckBox?.isSelected ?: defaults.overrideReformatAction
         state.enableNotifications = enableNotificationsCheckBox?.isSelected ?: defaults.enableNotifications
         state.showSuccessNotifications = showSuccessNotificationsCheckBox?.isSelected ?: defaults.showSuccessNotifications
@@ -280,6 +292,7 @@ class SpotlessFormatConfigurable(private val project: Project) : SearchableConfi
             supportedExtensionsField?.text = state.supportedExtensions
             executeOnSaveCheckBox?.isSelected = pendingExecuteOnSave ?: state.executeOnSave
             pendingExecuteOnSave = null
+            formatOnlyChangedLinesCheckBox?.isSelected = state.formatOnlyChangedLines
             overrideReformatCheckBox?.isSelected = state.overrideReformatAction
             enableNotificationsCheckBox?.isSelected = state.enableNotifications
             showSuccessNotificationsCheckBox?.isSelected = state.showSuccessNotifications
@@ -291,6 +304,7 @@ class SpotlessFormatConfigurable(private val project: Project) : SearchableConfi
     override fun disposeUIResources() {
         pendingExecuteOnSave = null
         executeOnSaveCheckBox = null
+        formatOnlyChangedLinesCheckBox = null
         configurationModeComboBox = null
         formatterTypeComboBox = null
         formatterXmlField = null

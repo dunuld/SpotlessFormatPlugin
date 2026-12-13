@@ -20,6 +20,7 @@ import com.intellij.psi.PsiManager
 import de.spotlessformatplugin.SpotlessBundle
 import de.spotlessformatplugin.services.formatters.EclipseFormatter
 import de.spotlessformatplugin.services.formatters.GoogleJavaFormatFormatter
+import de.spotlessformatplugin.services.formatters.LineRange
 import de.spotlessformatplugin.services.formatters.SpotlessConfigFormatter
 import de.spotlessformatplugin.settings.SpotlessFormatSettings
 import kotlinx.coroutines.CoroutineScope
@@ -53,7 +54,9 @@ class SpotlessRunner(private val project: Project, private val coroutineScope: C
         val modificationStamp: Long,
         val settings: SpotlessFormatSettings.State,
         val configPath: String?,
-        val javaRelease: Int?
+        val javaRelease: Int?,
+        /** Lines to format, or `null` to format the whole file. */
+        val changedLines: List<LineRange>? = null
     )
 
     fun isSupportedFile(file: VirtualFile): Boolean =
@@ -81,9 +84,14 @@ class SpotlessRunner(private val project: Project, private val coroutineScope: C
 
     fun formatFile(file: VirtualFile) = formatFiles(listOf(file))
 
-    /** Suspending variant used by actions on save. Must not be called on the EDT. */
-    suspend fun formatInBackground(file: VirtualFile): Boolean {
-        val snapshot = readAction { createSnapshot(file) } ?: return false
+    /**
+     * Suspending variant used by actions on save. Must not be called on the EDT.
+     *
+     * @param onlyChangedLines format only the lines changed compared to the VCS base (see [VcsChangedLines]); files
+     * whose changes cannot be determined are formatted completely, files without changes are not formatted.
+     */
+    suspend fun formatInBackground(file: VirtualFile, onlyChangedLines: Boolean = false): Boolean {
+        val snapshot = readAction { createSnapshot(file, onlyChangedLines) } ?: return false
         val formatted = runInterruptible(Dispatchers.IO) { computeFormattedText(snapshot) } ?: return false
         return withContext(Dispatchers.EDT) { applyInWriteCommand(snapshot, formatted) }
     }
@@ -100,9 +108,12 @@ class SpotlessRunner(private val project: Project, private val coroutineScope: C
             .withName(SpotlessBundle.message("command.name"))
             .compute<Boolean, RuntimeException> { applyIfUnchanged(snapshot, formatted) }
 
-    internal fun createSnapshot(file: VirtualFile): Snapshot? {
+    internal fun createSnapshot(file: VirtualFile, onlyChangedLines: Boolean = false): Snapshot? {
         if (!file.isValid || file.isDirectory) return null
         val document = FileDocumentManager.getInstance().getDocument(file) ?: return null
+        // Computed in the same read action as the text, so the line numbers match the snapshot.
+        val changedLines = if (onlyChangedLines) VcsChangedLines.compute(project, file, document) else null
+        if (changedLines != null && changedLines.isEmpty()) return null
         val settings = SpotlessFormatSettings.getInstance(project).state.copy()
         val configPath = configResolver.resolveConfigPath(settings, file, searchBoundary(file), project.basePath)
         return Snapshot(
@@ -112,7 +123,8 @@ class SpotlessRunner(private val project: Project, private val coroutineScope: C
             modificationStamp = document.modificationStamp,
             settings = settings,
             configPath = configPath,
-            javaRelease = javaRelease(file)
+            javaRelease = javaRelease(file),
+            changedLines = changedLines
         )
     }
 
@@ -122,13 +134,13 @@ class SpotlessRunner(private val project: Project, private val coroutineScope: C
         if (!validator.validate(settings, file, snapshot.configPath)) return null
 
         return if (settings.useSpotlessConfig) {
-            spotlessConfigFormatter.format(file, snapshot.text, snapshot.configPath)
+            spotlessConfigFormatter.format(file, snapshot.text, snapshot.configPath, snapshot.changedLines)
         } else {
             when (settings.formatterType) {
                 SpotlessFormatSettings.FormatterType.ECLIPSE ->
-                    eclipseFormatter.format(file, snapshot.text, settings, snapshot.javaRelease)
+                    eclipseFormatter.format(file, snapshot.text, settings, snapshot.javaRelease, snapshot.changedLines)
                 SpotlessFormatSettings.FormatterType.GOOGLE_JAVA_FORMAT ->
-                    googleJavaFormatFormatter.format(file, snapshot.text, settings)
+                    googleJavaFormatFormatter.format(file, snapshot.text, settings, snapshot.changedLines)
             }
         }
     }

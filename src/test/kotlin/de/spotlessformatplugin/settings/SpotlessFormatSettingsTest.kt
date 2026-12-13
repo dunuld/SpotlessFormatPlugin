@@ -32,6 +32,7 @@ class SpotlessFormatSettingsTest : BasePlatformTestCase() {
         val state = SpotlessFormatSettings.State()
         assertTrue(state.enableNotifications)
         assertFalse(state.executeOnSave)
+        assertFalse(state.formatOnlyChangedLines)
         assertFalse(state.overrideReformatAction)
         assertFalse(state.useSpotlessConfig)
         assertEquals(SpotlessFormatSettings.FormatterType.ECLIPSE, state.formatterType)
@@ -59,6 +60,24 @@ class SpotlessFormatSettingsTest : BasePlatformTestCase() {
         configurable.reset()
         assertFalse(configurable.isModified)
         assertTrue(settings.state.overrideReformatAction)
+    }
+
+    fun testConfigurableAppliesFormatOnlyChangedLines() {
+        val settings = SpotlessFormatSettings.getInstance(project)
+        settings.loadState(SpotlessFormatSettings.State())
+        settings.state.formatOnlyChangedLines = true
+
+        val configurable = SpotlessFormatConfigurable(project)
+        configurable.createComponent()
+        configurable.reset()
+        assertFalse(configurable.isModified)
+
+        settings.state.formatOnlyChangedLines = false
+        assertTrue(configurable.isModified)
+        configurable.apply()
+        assertTrue(settings.state.formatOnlyChangedLines)
+        configurable.disposeUIResources()
+        settings.loadState(SpotlessFormatSettings.State())
     }
 
     fun testConfigurablePopulatesAndAppliesProfiles() {

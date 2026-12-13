@@ -215,6 +215,53 @@ class EclipseFormatterTest : BasePlatformTestCase() {
         assertTrue(psiFile.text.contains("public class Test"))
     }
 
+    fun testFormatOnlyChangedLines() {
+        val formatterFile = File(tempDir, "formatter.xml")
+        formatterFile.writeText(
+            """
+            <?xml version="1.0" encoding="UTF-8"?>
+            <profiles version="13">
+                <profile kind="CodeFormatterProfile" name="TestProfile" version="13">
+                    <setting id="org.eclipse.jdt.core.formatter.tabulation.char" value="space"/>
+                    <setting id="org.eclipse.jdt.core.formatter.tabulation.size" value="4"/>
+                    <setting id="org.eclipse.jdt.core.formatter.indentation.size" value="4"/>
+                </profile>
+            </profiles>
+            """.trimIndent()
+        )
+        val settings = SpotlessFormatSettings.State()
+        settings.formatterXmlPath = formatterFile.absolutePath
+
+        val lines = listOf(
+            "public class Test {",
+            "public void a() {   ",
+            "int i  =  0;",
+            "}",
+            "public void b() {",
+            "int j  =  1;   ",
+            "}",
+            "}",
+            ""
+        )
+        val before = lines.joinToString("\n")
+        val psiFile = myFixture.configureByText("Test.java", before)
+
+        val result = eclipseFormatter.format(psiFile.virtualFile, before, settings, changedLines = listOf(LineRange(5, 6)))!!
+
+        val expected = lines.toMutableList().also { it[5] = "        int j = 1;" }.joinToString("\n")
+        assertEquals(expected, result)
+    }
+
+    fun testFormatOnlyChangedLinesOfNonJavaFile() {
+        val settings = SpotlessFormatSettings.State()
+        val before = "<a>  \n<b/>  \n</a>"
+        val psiFile = myFixture.configureByText("test.xml", before)
+
+        val result = eclipseFormatter.format(psiFile.virtualFile, before, settings, changedLines = listOf(LineRange(1, 2)))
+
+        assertEquals("<a>  \n<b/>\n</a>", result)
+    }
+
     fun testGetProfileNames() {
         val xmlFile = File(tempDir, "multi_profiles.xml")
         xmlFile.writeText(

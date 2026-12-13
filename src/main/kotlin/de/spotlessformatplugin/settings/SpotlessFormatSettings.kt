@@ -45,6 +45,12 @@ class SpotlessFormatSettings : PersistentStateComponent<SpotlessFormatSettings.S
         /** Remove unused imports and sort imports when using Google Java Format (the google-java-format CLI default). */
         var gjfFixImports: Boolean = true
         var executeOnSave: Boolean = false
+
+        /**
+         * On save, only format the lines changed compared to the VCS base revision. Files that are not under VCS are
+         * formatted completely.
+         */
+        var formatOnlyChangedLines: Boolean = false
         var overrideReformatAction: Boolean = false
         var supportedExtensions: String = DEFAULT_SUPPORTED_EXTENSIONS
 

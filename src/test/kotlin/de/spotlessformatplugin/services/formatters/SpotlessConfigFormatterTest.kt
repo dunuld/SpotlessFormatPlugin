@@ -51,4 +51,17 @@ class SpotlessConfigFormatterTest : BasePlatformTestCase() {
         // Only whitespace steps are applied, imports stay as they are.
         assertEquals("import org.junit.Test;\nimport java.util.List;\n\nclass Test {}\n", formatter.format(file, before, buildScript.absolutePath))
     }
+
+    fun testChangedLinesOnlyTrimChangedLinesButSortWholeImportBlock() {
+        val importOrderFile = File(tempDir, "changed.importorder")
+        importOrderFile.writeText("0=java\n1=org\n")
+
+        val before = "import org.junit.Test;\nimport java.util.List;\n\nclass Test {  \n    List<String> list;  \n}"
+        val file = myFixture.configureByText("Test.java", before).virtualFile
+
+        val result = formatter.format(file, before, importOrderFile.absolutePath, changedLines = listOf(LineRange(4, 5)))
+
+        val expected = "import java.util.List;\n\nimport org.junit.Test;\n\nclass Test {  \n    List<String> list;\n}"
+        assertEquals(expected, result)
+    }
 }

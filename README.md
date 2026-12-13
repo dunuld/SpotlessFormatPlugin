@@ -71,6 +71,7 @@ Open **Settings** (`Cmd+,` / `Ctrl+Alt+S`) > **Spotless Formatter** (or search f
 ```
 Spotless Formatter Settings
 ├── [x] Execute Spotless on save for changed files
+│   └── [ ] Only format lines changed in VCS
 ├── [ ] Use Spotless when running IntelliJ's reformat code action
 ├── Mode: [ Formatter | Generic Spotless steps ]
 │
@@ -97,6 +98,13 @@ All paths can be absolute, relative to the project root, or use `$PROJECT_DIR$`.
 ### 1. General Controls
 - **Execute Spotless on save for changed files**: When enabled, project files matching the supported extensions are formatted when you save them explicitly (for example with `Cmd+S` / `Ctrl+S`).
   > 💡 **Actions on Save**: You can also toggle this option directly under **Settings > Tools > Actions on Save > "Format changed files with Spotless"**.
+- **Only format lines changed in VCS** (off by default): On save, only the lines that differ from the VCS base revision (the lines marked in the gutter) are formatted, so unrelated code in legacy files stays untouched.
+  - **Eclipse**: the Eclipse JDT formatter only formats the regions of the changed lines.
+  - **Google Java Format**: google-java-format only formats the character ranges of the changed lines.
+  - **Generic steps**: trailing whitespace is only trimmed on changed lines; the final newline is only fixed if the end of the file changed.
+  - Import ordering (import order file) and removing unused imports / sorting imports (Google Java Format) always apply to the **whole file**, because the import block cannot be sorted partially.
+  - Files that are not under VCS, unversioned or ignored are formatted completely. Versioned files without changes (or with only deleted lines) are not formatted.
+  - The changed lines come from IntelliJ's line status tracker (files open in an editor) or the VCS base revision. The option only affects *Actions on Save*, not the Reformat Code action.
 - **Use Spotless when running IntelliJ's reformat code action**: When enabled, pressing `Cmd+Alt+L` (macOS) / `Ctrl+Alt+L` (Windows/Linux) formats the selected files with Spotless instead of the standard IDE formatter. This only applies when every selected file has a supported extension; otherwise the IDE formatter runs.
 - **Supported Extensions**: Comma-separated list of file extensions to format (e.g., `java,xml,kt`).
 - **Show error notifications**: Balloon notifications for configuration problems and formatting errors (on by default).
