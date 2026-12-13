@@ -1,5 +1,6 @@
 import org.jetbrains.changelog.Changelog
 import org.jetbrains.intellij.platform.gradle.TestFrameworkType
+import org.jetbrains.kotlin.gradle.dsl.KotlinVersion
 
 plugins {
     id("org.jetbrains.kotlin.jvm")
@@ -11,6 +12,13 @@ plugins {
 
 kotlin {
     jvmToolchain(21)
+
+    compilerOptions {
+        // The plugin uses the Kotlin stdlib bundled with the IDE (kotlin.stdlib.default.dependency=false). Pin the API
+        // version to the stdlib of the oldest supported IDE (2025.3 bundles Kotlin 2.2), so that newer compilers do
+        // not emit references to stdlib classes that are missing at runtime (e.g. TailCallAsyncStackTraceEntryKt).
+        apiVersion.set(KotlinVersion.KOTLIN_2_2)
+    }
 }
 
 repositories {
