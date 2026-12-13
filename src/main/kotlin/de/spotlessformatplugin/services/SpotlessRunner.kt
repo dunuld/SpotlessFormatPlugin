@@ -103,8 +103,10 @@ class SpotlessRunner(private val project: Project, private val coroutineScope: C
     internal fun createSnapshot(file: VirtualFile): Snapshot? {
         if (!file.isValid || file.isDirectory) return null
         val document = FileDocumentManager.getInstance().getDocument(file) ?: return null
-        val settings = SpotlessFormatSettings.getInstance(project).state.copy()
-        val configPath = configResolver.resolveConfigPath(settings, file, searchBoundary(file), project.basePath)
+        val boundary = searchBoundary(file)
+        val settings = BuildConfigService.getInstance(project)
+            .effectiveSettings(SpotlessFormatSettings.getInstance(project).state.copy(), file, boundary)
+        val configPath = configResolver.resolveConfigPath(settings, file, boundary, project.basePath)
         return Snapshot(
             file = file,
             document = document,

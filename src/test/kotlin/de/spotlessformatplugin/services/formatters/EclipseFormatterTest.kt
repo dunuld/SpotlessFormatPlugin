@@ -76,6 +76,31 @@ class EclipseFormatterTest : BasePlatformTestCase() {
         assertEquals(after, psiFile.text)
     }
 
+    fun testBuildConfigurationWithDefaultsAndInlineImportOrder() {
+        val settings = SpotlessFormatSettings.State()
+        settings.fromBuildConfiguration = true
+        settings.inlineImportOrder = listOf("java", "org", "")
+
+        val before = """
+            import org.example.B;
+            import com.example.C;
+            import java.util.List;
+            public class Test {
+            List<B> b;
+            C c;
+            }
+        """.trimIndent()
+
+        val psiFile = myFixture.configureByText("Test.java", before)
+        format(psiFile, settings)
+
+        val text = psiFile.text
+        assertTrue(text, text.indexOf("import java.util.List;") < text.indexOf("import org.example.B;"))
+        assertTrue(text, text.indexOf("import org.example.B;") < text.indexOf("import com.example.C;"))
+        // The Eclipse default formatter indents with tabs.
+        assertTrue(text, text.contains("\n\tList<B> b;"))
+    }
+
     fun testOptimizeImportsDoesNotCrash() {
         val formatterFile = File(tempDir, "formatter.xml")
         formatterFile.createNewFile()

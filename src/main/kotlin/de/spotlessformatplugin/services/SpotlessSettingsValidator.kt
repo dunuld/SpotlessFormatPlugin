@@ -28,22 +28,26 @@ class SpotlessSettingsValidator(private val project: Project, private val notifi
     }
 
     private fun validateEclipseSettings(state: SpotlessFormatSettings.State, virtualFile: VirtualFile): Boolean {
+        // Spotless build configurations may omit both files (Eclipse defaults, no import order).
+        val filesOptional = state.fromBuildConfiguration
         val formatterFile = SpotlessPaths.resolve(project, state.formatterXmlPath)
         if (formatterFile == null) {
-            notifier.notifyConfigurationError(SpotlessBundle.message("validation.eclipse.xml.missing"))
-            return false
-        }
-        if (!checkReadableFile(formatterFile, "validation.eclipse.xml.not.found", "validation.eclipse.xml.not.readable")) {
+            if (!filesOptional) {
+                notifier.notifyConfigurationError(SpotlessBundle.message("validation.eclipse.xml.missing"))
+                return false
+            }
+        } else if (!checkReadableFile(formatterFile, "validation.eclipse.xml.not.found", "validation.eclipse.xml.not.readable")) {
             return false
         }
 
         if (virtualFile.extension.equals("java", ignoreCase = true)) {
             val importOrderFile = SpotlessPaths.resolve(project, state.importOrderPath)
             if (importOrderFile == null) {
-                notifier.notifyConfigurationError(SpotlessBundle.message("validation.import.order.missing"))
-                return false
-            }
-            if (!checkReadableFile(importOrderFile, "validation.import.order.not.found", "validation.import.order.not.readable")) {
+                if (!filesOptional) {
+                    notifier.notifyConfigurationError(SpotlessBundle.message("validation.import.order.missing"))
+                    return false
+                }
+            } else if (!checkReadableFile(importOrderFile, "validation.import.order.not.found", "validation.import.order.not.readable")) {
                 return false
             }
         }

@@ -128,4 +128,16 @@ class SpotlessSettingsValidatorTest : BasePlatformTestCase() {
             configDir.deleteRecursively()
         }
     }
+
+    fun testBuildConfigurationMayOmitEclipseFiles() {
+        val state = SpotlessFormatSettings.State()
+        state.formatterType = SpotlessFormatSettings.FormatterType.ECLIPSE
+        state.fromBuildConfiguration = true
+
+        val psiFile = myFixture.configureByText("Test.java", "class Test {}")
+        assertTrue(validator.validate(state, psiFile.virtualFile, null))
+
+        state.formatterXmlPath = File(tempDir, "missing.xml").absolutePath
+        assertFalse(validator.validate(state, psiFile.virtualFile, null))
+    }
 }

@@ -53,11 +53,17 @@ class EclipseFormatter(
                 if (xmlFile != null && xmlFile.isFile) {
                     val options = parseEclipseSettings(xmlFile, settings.formatterProfile)
                     steps.add(EclipseJdtStep(options, javaRelease))
+                } else if (settings.fromBuildConfiguration) {
+                    // Spotless `eclipse()` without a configuration file uses the Eclipse defaults.
+                    steps.add(EclipseJdtStep(emptyMap(), javaRelease))
                 }
 
                 val importOrderFile = SpotlessPaths.resolve(project, settings.importOrderPath)
+                val inlineImportOrder = settings.inlineImportOrder
                 if (importOrderFile != null && importOrderFile.isFile) {
                     steps.add(ImportOrderStep.forJava().createFrom(importOrderFile))
+                } else if (inlineImportOrder != null) {
+                    steps.add(ImportOrderStep.forJava().createFrom(*inlineImportOrder.toTypedArray()))
                 }
             }
 

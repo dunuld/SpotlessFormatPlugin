@@ -4,6 +4,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- New option *Use Spotless configuration from build file* (off by default): the Java formatter (`eclipse` with its configuration file or `googleJavaFormat`), the import order and `removeUnusedImports` are read from the `spotless-maven-plugin` in `pom.xml` or from a literal `spotless { java { ... } }` block in `build.gradle(.kts)`. Only simple, literal Gradle configurations are recognised; otherwise the IDE settings are used and a warning is shown once. The settings dialog shows the detected configuration.
+
 ### Changed
 
 - Requires IntelliJ IDEA 2026.1 (build 261) or newer, the first version that runs on Java 25. This is needed for Eclipse JDT Core 3.48, which requires Java 25. The project now builds with a Java 25 toolchain.
