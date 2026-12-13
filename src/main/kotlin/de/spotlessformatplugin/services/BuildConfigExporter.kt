@@ -255,7 +255,7 @@ object BuildConfigExporter {
         )
         options.ratchetFrom?.let { lines += 2 to "<ratchetFrom>${xmlEscape(it)}</ratchetFrom>" }
         lines += 2 to "<java>"
-        java.forEach { (depth, line) -> lines += depth + 3 to line }
+        java.forEach { lines += it.first + 3 to it.second }
         lines += 2 to "</java>"
         lines += 1 to "</configuration>"
         lines += 0 to "</plugin>"
@@ -270,7 +270,7 @@ object BuildConfigExporter {
     }
 
     private fun render(lines: List<Pair<Int, String>>, baseIndent: String, unit: String): String =
-        lines.joinToString("\n") { (depth, line) -> if (line.isEmpty()) "" else baseIndent + unit.repeat(depth) + line }
+        lines.joinToString("\n") { if (it.second.isEmpty()) "" else baseIndent + unit.repeat(it.first) + it.second }
 
     /** [file] relative to [baseDir] with `/` separators; absolute if it is on another file system root. */
     fun relativePath(file: File, baseDir: File): String {

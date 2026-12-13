@@ -268,7 +268,7 @@ class ExportBuildConfigDialog(
                 return
             }
         }
-        val profileCopyDir = profileCopy?.let { (file, _) ->
+        val profileCopyDir = profileCopy?.first?.let { file ->
             LocalFileSystem.getInstance().refreshAndFindFileByIoFile(file.parentFile)
                 ?: return showError(message("export.error.write", file.parent))
         }
@@ -312,9 +312,9 @@ class ExportBuildConfigDialog(
 
     private fun writeProfileCopy(dir: com.intellij.openapi.vfs.VirtualFile?, copy: Pair<File, String>?) {
         if (dir == null || copy == null) return
-        val (file, content) = copy
-        val virtualFile = dir.findChild(file.name) ?: dir.createChildData(this, file.name)
-        VfsUtil.saveText(virtualFile, content)
+        val name = copy.first.name
+        val virtualFile = dir.findChild(name) ?: dir.createChildData(this, name)
+        VfsUtil.saveText(virtualFile, copy.second)
     }
 
     /** Runs [action] as an undoable command; returns `false` (after showing an error) if writing failed. */
@@ -339,7 +339,7 @@ class ExportBuildConfigDialog(
     private fun notifyInfo(text: String) {
         NotificationGroupManager.getInstance()
             .getNotificationGroup(SpotlessNotifier.GROUP_ID)
-            .createNotification(message("export.dialog.title"), text, NotificationType.INFORMATION)
+            .createNotification(message("export.notification.title"), text, NotificationType.INFORMATION)
             .notify(project)
     }
 }
