@@ -71,7 +71,7 @@ Open **Settings** (`Cmd+,` / `Ctrl+Alt+S`) > **Spotless Formatter** (or search f
 ```
 Spotless Formatter Settings
 ├── [x] Execute Spotless on save for changed files
-├── [ ] Use Spotless when running IntelliJ's Reformat Code
+├── [ ] Use Spotless when running IntelliJ's reformat code action
 ├── Mode: [ Formatter | Generic Spotless steps ]
 │
 ├── (Mode: Formatter)
@@ -97,7 +97,7 @@ All paths can be absolute, relative to the project root, or use `$PROJECT_DIR$`.
 ### 1. General Controls
 - **Execute Spotless on save for changed files**: When enabled, project files matching the supported extensions are formatted when you save them explicitly (for example with `Cmd+S` / `Ctrl+S`).
   > 💡 **Actions on Save**: You can also toggle this option directly under **Settings > Tools > Actions on Save > "Format changed files with Spotless"**.
-- **Use Spotless when running IntelliJ's Reformat Code**: When enabled, **Reformat Code** (`Cmd+Alt+L` on macOS / `Ctrl+Alt+L` on Windows/Linux, also on directories) formats whole files with a supported extension with Spotless instead of the standard IDE formatter. Formatting runs in the background with a progress indicator. Reformatting a selection, files with other extensions and automatic formatting (for example after refactorings) still use the IDE formatter. *Optimize Imports* is not affected.
+- **Use Spotless when running IntelliJ's reformat code action**: When enabled, **Reformat Code** (`Cmd+Alt+L` on macOS / `Ctrl+Alt+L` on Windows/Linux, also on directories) formats whole files with a supported extension with Spotless instead of the standard IDE formatter. Formatting runs in the background with a progress indicator. Reformatting a selection, files with other extensions and automatic formatting (for example after refactorings) still use the IDE formatter. *Optimize Imports* is not affected.
 - **Supported Extensions**: Comma-separated list of file extensions to format (e.g., `java,xml,kt`).
 - **Show error notifications**: Balloon notifications for configuration problems and formatting errors (on by default).
 - **Show a notification after each successful formatting**: Off by default, so saving does not produce a balloon every time.
