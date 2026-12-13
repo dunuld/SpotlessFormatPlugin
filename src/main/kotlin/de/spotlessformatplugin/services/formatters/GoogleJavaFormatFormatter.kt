@@ -11,6 +11,12 @@ import de.spotlessformatplugin.settings.SpotlessFormatSettings
 /** Formats Java files with the google-java-format version bundled with the plugin. */
 class GoogleJavaFormatFormatter(private val notifier: SpotlessNotifier) {
 
+    /**
+     * google-java-format's formatter is immutable and thread-safe, so one instance is reused. It is created lazily
+     * after [JdkCompilerAccess.ensureAccess] succeeded (a failed creation is retried on the next call).
+     */
+    private val formatter by lazy { Formatter() }
+
     /** @return the formatted text or `null` if the file was skipped or formatting failed. */
     fun format(virtualFile: VirtualFile, text: String, settings: SpotlessFormatSettings.State): String? {
         if (!virtualFile.extension.equals("java", ignoreCase = true)) {
@@ -28,7 +34,6 @@ class GoogleJavaFormatFormatter(private val notifier: SpotlessNotifier) {
         }
 
         return try {
-            val formatter = Formatter()
             val formatted = if (settings.gjfFixImports) formatter.formatSourceAndFixImports(text) else formatter.formatSource(text)
             notifier.notifySuccess(SpotlessBundle.message("notification.success.gjf", virtualFile.name, BUNDLED_VERSION))
             formatted
