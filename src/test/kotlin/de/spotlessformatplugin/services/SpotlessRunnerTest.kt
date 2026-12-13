@@ -79,6 +79,58 @@ class SpotlessRunnerTest : BasePlatformTestCase() {
         assertEquals(expected, psiFile.text)
     }
 
+    fun testFormatFileWithPalantirJavaFormatIntegration() {
+        val settings = SpotlessFormatSettings.getInstance(project)
+        settings.state.formatterType = SpotlessFormatSettings.FormatterType.PALANTIR_JAVA_FORMAT
+
+        val before = "public class Test { public void test() {} }"
+        val psiFile = myFixture.configureByText("Test.java", before)
+
+        spotlessRunner.formatFile(psiFile.virtualFile)
+
+        val expected = "public class Test {\n    public void test() {}\n}\n"
+        assertEquals(expected, psiFile.text)
+    }
+
+    fun testLicenseHeaderIsAppliedAfterFormatter() {
+        val headerFile = File(tempDir, "HEADER").apply { writeText("/* License */\n") }
+        val settings = SpotlessFormatSettings.getInstance(project)
+        settings.state.formatterType = SpotlessFormatSettings.FormatterType.GOOGLE_JAVA_FORMAT
+        settings.state.licenseHeaderPath = headerFile.absolutePath
+
+        val before = "// old\npackage a;\npublic class Test { public void test() {} }"
+        val psiFile = myFixture.configureByText("Test.java", before)
+
+        spotlessRunner.formatFile(psiFile.virtualFile)
+
+        val expected = "/* License */\npackage a;\n\npublic class Test {\n  public void test() {}\n}\n"
+        assertEquals(expected, psiFile.text)
+    }
+
+    fun testLicenseHeaderIsAppliedInGenericMode() {
+        val headerFile = File(tempDir, "HEADER").apply { writeText("/* License */\n") }
+        val settings = SpotlessFormatSettings.getInstance(project)
+        settings.state.useSpotlessConfig = true
+        settings.state.licenseHeaderPath = headerFile.absolutePath
+
+        val psiFile = myFixture.configureByText("Test.java", "package a;   \nclass Test {}")
+        spotlessRunner.formatFile(psiFile.virtualFile)
+
+        assertEquals("/* License */\npackage a;\nclass Test {}\n", psiFile.text)
+    }
+
+    fun testMissingLicenseHeaderFileAbortsFormatting() {
+        val settings = SpotlessFormatSettings.getInstance(project)
+        settings.state.useSpotlessConfig = true
+        settings.state.licenseHeaderPath = File(tempDir, "missing-header.txt").absolutePath
+
+        val before = "class Test {}   "
+        val psiFile = myFixture.configureByText("Test.java", before)
+        spotlessRunner.formatFile(psiFile.virtualFile)
+
+        assertEquals(before, psiFile.text)
+    }
+
     fun testFormatFileWithSpotlessConfigIntegration() {
         val settings = SpotlessFormatSettings.getInstance(project)
         settings.state.useSpotlessConfig = true

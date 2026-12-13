@@ -4,6 +4,11 @@
 
 ## [Unreleased]
 
+### Added
+
+- Palantir Java Format as a third formatter type, using the bundled palantir-java-format (Palantir style, 120 columns, version shown in the settings). Like Google Java Format, it can remove unused imports and sort imports (own option, enabled by default).
+- Optional license header file, applied to Java files in every mode with Spotless' license header step (like `licenseHeaderFile` in Spotless). `$YEAR` is replaced by the current year, years in an existing header are kept. A missing header file is reported as a configuration error.
+
 ### Changed
 
 - Requires IntelliJ IDEA 2026.1 (build 261) or newer, the first version that runs on Java 25. This is needed for Eclipse JDT Core 3.48, which requires Java 25. The project now builds with a Java 25 toolchain.
