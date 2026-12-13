@@ -93,6 +93,7 @@ intellijPlatform {
 
 tasks.test {
     useJUnitPlatform()
+    testLogging { exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL }
     // No --add-exports/--add-opens for jdk.compiler here on purpose: the plugin grants google-java-format the
     // required access at runtime (JdkCompilerAccess), and the tests verify that it works without extra JVM flags.
 }
