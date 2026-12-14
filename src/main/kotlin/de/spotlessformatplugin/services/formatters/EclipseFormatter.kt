@@ -30,7 +30,13 @@ import javax.xml.parsers.DocumentBuilderFactory
 class EclipseFormatter(
     private val project: Project,
     private val notifier: SpotlessNotifier
-) {
+) : AutoCloseable {
+
+    /** Reuses parsed configurations and Spotless formatters as long as the settings and configuration files are unchanged. */
+    private val cache = FormatterCache<CacheKey, SpotlessFormatter>()
+
+    /** Number of formatters built so far (for tests). */
+    internal val formatterCreations: Int get() = cache.creations
 
     /**
      * @param javaRelease Java feature release of the file's module (e.g. 21); used as source level for parsing when
@@ -46,37 +52,23 @@ class EclipseFormatter(
         val isJava = virtualFile.extension.equals("java", ignoreCase = true)
 
         return try {
-            val steps = mutableListOf<FormatterStep>()
+            val xmlFile = if (isJava) FileStamp.of(SpotlessPaths.resolve(project, settings.formatterXmlPath)) else null
+            val importOrderFile = if (isJava) FileStamp.of(SpotlessPaths.resolve(project, settings.importOrderPath)) else null
+            // Spotless `eclipse()` without a configuration file (read from the build file) uses the Eclipse defaults.
+            val eclipseDefaults = isJava && xmlFile == null && settings.fromBuildConfiguration
+            val applyJdt = xmlFile != null || eclipseDefaults
+            val key = CacheKey(
+                formatterXml = xmlFile,
+                eclipseDefaults = eclipseDefaults,
+                // The profile and Java release only matter if a formatter configuration is applied.
+                profile = settings.formatterProfile.takeIf { xmlFile != null },
+                javaRelease = javaRelease.takeIf { applyJdt },
+                importOrder = importOrderFile,
+                // An import order from the build file is only used if no import order file applies.
+                inlineImportOrder = settings.inlineImportOrder?.toList().takeIf { isJava && importOrderFile == null }
+            )
 
-            if (isJava) {
-                val xmlFile = SpotlessPaths.resolve(project, settings.formatterXmlPath)
-                if (xmlFile != null && xmlFile.isFile) {
-                    val options = parseEclipseSettings(xmlFile, settings.formatterProfile)
-                    steps.add(EclipseJdtStep(options, javaRelease))
-                } else if (settings.fromBuildConfiguration) {
-                    // Spotless `eclipse()` without a configuration file uses the Eclipse defaults.
-                    steps.add(EclipseJdtStep(emptyMap(), javaRelease))
-                }
-
-                val importOrderFile = SpotlessPaths.resolve(project, settings.importOrderPath)
-                val inlineImportOrder = settings.inlineImportOrder
-                if (importOrderFile != null && importOrderFile.isFile) {
-                    steps.add(ImportOrderStep.forJava().createFrom(importOrderFile))
-                } else if (inlineImportOrder != null) {
-                    steps.add(ImportOrderStep.forJava().createFrom(*inlineImportOrder.toTypedArray()))
-                }
-            }
-
-            steps.add(TrimTrailingWhitespaceStep.create())
-            steps.add(EndWithNewlineStep.create())
-
-            val formatter = SpotlessFormatter.builder()
-                .lineEndingsPolicy(LineEnding.UNIX.createPolicy())
-                .encoding(Charsets.UTF_8)
-                .steps(steps)
-                .build()
-
-            val formatted = formatter.use { it.compute(text, File(virtualFile.path)) }
+            val formatted = cache.use(key, { createFormatter(key) }) { it.compute(text, File(virtualFile.path)) }
             notifier.notifySuccess(SpotlessBundle.message("notification.success.eclipse", virtualFile.name))
             formatted
         } catch (e: EclipseFormatException) {
@@ -88,27 +80,67 @@ class EclipseFormatter(
         }
     }
 
+    /** Closes the cached formatters. */
+    override fun close() = cache.close()
+
+    /** Everything a cached formatter depends on; file stamps make sure changed configuration files are re-read. */
+    private data class CacheKey(
+        val formatterXml: FileStamp?,
+        val eclipseDefaults: Boolean,
+        val profile: String?,
+        val javaRelease: Int?,
+        val importOrder: FileStamp?,
+        val inlineImportOrder: List<String>?
+    )
+
+    private fun createFormatter(key: CacheKey): SpotlessFormatter {
+        val steps = mutableListOf<FormatterStep>()
+        val xml = key.formatterXml
+        if (xml != null) {
+            steps.add(EclipseJdtStep(parseEclipseSettings(File(xml.path), key.profile), key.javaRelease))
+        } else if (key.eclipseDefaults) {
+            steps.add(EclipseJdtStep(emptyMap(), key.javaRelease))
+        }
+        val importOrder = key.importOrder
+        val inlineImportOrder = key.inlineImportOrder
+        if (importOrder != null) {
+            steps.add(ImportOrderStep.forJava().createFrom(File(importOrder.path)))
+        } else if (inlineImportOrder != null) {
+            steps.add(ImportOrderStep.forJava().createFrom(*inlineImportOrder.toTypedArray()))
+        }
+        steps.add(TrimTrailingWhitespaceStep.create())
+        steps.add(EndWithNewlineStep.create())
+
+        return SpotlessFormatter.builder()
+            .lineEndingsPolicy(LineEnding.UNIX.createPolicy())
+            .encoding(Charsets.UTF_8)
+            .steps(steps)
+            .build()
+    }
+
     private class EclipseFormatException(val sourceLevel: String) : RuntimeException()
 
     private class EclipseJdtStep(
-        private val options: Map<String, String>,
-        private val javaRelease: Int?
+        options: Map<String, String>,
+        javaRelease: Int?
     ) : FormatterStep {
+        private val sourceLevel = javaSourceLevel(javaRelease)
+
+        /** Merged once per (cached) step; a new JDT code formatter is created per call since it is not thread-safe. */
+        private val formatterOptions: Map<String, String> = HashMap<String, String>().apply {
+            DefaultCodeFormatterConstants.getEclipseDefaultSettings()?.forEach { (key, value) ->
+                if (key != null && value != null) this[key] = value
+            }
+            putAll(options)
+            putIfAbsent(JavaCore.COMPILER_SOURCE, sourceLevel)
+            putIfAbsent(JavaCore.COMPILER_COMPLIANCE, sourceLevel)
+            putIfAbsent(JavaCore.COMPILER_CODEGEN_TARGET_PLATFORM, sourceLevel)
+        }
+
         override fun getName(): String = "eclipse jdt formatter"
 
         override fun format(rawUnix: String, file: File): String {
-            val formatterOptions = HashMap<String, String>()
-            DefaultCodeFormatterConstants.getEclipseDefaultSettings()?.forEach { (key, value) ->
-                if (key != null && value != null) formatterOptions[key] = value
-            }
-            formatterOptions.putAll(options)
-
-            val sourceLevel = javaSourceLevel(javaRelease)
-            formatterOptions.putIfAbsent(JavaCore.COMPILER_SOURCE, sourceLevel)
-            formatterOptions.putIfAbsent(JavaCore.COMPILER_COMPLIANCE, sourceLevel)
-            formatterOptions.putIfAbsent(JavaCore.COMPILER_CODEGEN_TARGET_PLATFORM, sourceLevel)
-
-            val codeFormatter = ToolFactory.createCodeFormatter(formatterOptions)
+            val codeFormatter = ToolFactory.createCodeFormatter(HashMap(formatterOptions))
             val textEdit = codeFormatter.format(
                 CodeFormatter.K_COMPILATION_UNIT or CodeFormatter.F_INCLUDE_COMMENTS,
                 rawUnix,

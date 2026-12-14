@@ -387,6 +387,120 @@ class EclipseFormatterTest : BasePlatformTestCase() {
         assertTrue(formatted != before)
     }
 
+    private fun profileXml(indent: Int) = """
+        <?xml version="1.0" encoding="UTF-8"?>
+        <profiles version="13">
+            <profile kind="CodeFormatterProfile" name="P" version="13">
+                <setting id="org.eclipse.jdt.core.formatter.tabulation.char" value="space"/>
+                <setting id="org.eclipse.jdt.core.formatter.tabulation.size" value="$indent"/>
+                <setting id="org.eclipse.jdt.core.formatter.indentation.size" value="$indent"/>
+            </profile>
+        </profiles>
+    """.trimIndent()
+
+    fun testReusesFormatterWhileConfigurationIsUnchanged() {
+        val formatterFile = File(tempDir, "formatter.xml")
+        formatterFile.writeText(profileXml(2))
+        val importOrderFile = File(tempDir, "custom.importorder")
+        importOrderFile.writeText("0=java\n1=com\n")
+
+        val settings = SpotlessFormatSettings.State()
+        settings.formatterXmlPath = formatterFile.absolutePath
+        settings.importOrderPath = importOrderFile.absolutePath
+
+        val file = myFixture.configureByText("Cached.java", "class Cached {}").virtualFile
+        val before = "class Cached {\nvoid run() {\n}\n}"
+        val expected = "class Cached {\n  void run() {\n  }\n}\n"
+
+        assertEquals(expected, eclipseFormatter.format(file, before, settings, 21))
+        assertEquals(expected, eclipseFormatter.format(file, before, settings, 21))
+        assertEquals(expected, eclipseFormatter.format(file, before, settings.copy(), 21))
+        assertEquals(1, eclipseFormatter.formatterCreations)
+    }
+
+    fun testRebuildsFormatterWhenConfigurationFileChanges() {
+        val formatterFile = File(tempDir, "formatter.xml")
+        formatterFile.writeText(profileXml(2))
+        assertTrue(formatterFile.setLastModified(1_000_000L))
+
+        val settings = SpotlessFormatSettings.State()
+        settings.formatterXmlPath = formatterFile.absolutePath
+
+        val file = myFixture.configureByText("Changed.java", "class Changed {}").virtualFile
+        val before = "class Changed {\nvoid run() {\n}\n}"
+
+        assertEquals("class Changed {\n  void run() {\n  }\n}\n", eclipseFormatter.format(file, before, settings))
+        assertEquals(1, eclipseFormatter.formatterCreations)
+
+        // Same size, only the modification time tells that the file has changed.
+        formatterFile.writeText(profileXml(4))
+        assertTrue(formatterFile.setLastModified(2_000_000L))
+
+        assertEquals("class Changed {\n    void run() {\n    }\n}\n", eclipseFormatter.format(file, before, settings))
+        assertEquals(2, eclipseFormatter.formatterCreations)
+    }
+
+    fun testRebuildsFormatterWhenImportOrderFileChanges() {
+        val importOrderFile = File(tempDir, "custom.importorder")
+        importOrderFile.writeText("0=java\n1=com\n")
+        assertTrue(importOrderFile.setLastModified(1_000_000L))
+
+        val settings = SpotlessFormatSettings.State()
+        settings.importOrderPath = importOrderFile.absolutePath
+
+        val before = "import com.example.Foo;\nimport java.util.List;\n\nclass Imports {}\n"
+        val file = myFixture.configureByText("Imports.java", before).virtualFile
+
+        assertEquals("import java.util.List;\n\nimport com.example.Foo;\n\nclass Imports {}\n", eclipseFormatter.format(file, before, settings))
+
+        importOrderFile.writeText("0=com\n1=java\n")
+        assertTrue(importOrderFile.setLastModified(2_000_000L))
+
+        assertEquals("import com.example.Foo;\n\nimport java.util.List;\n\nclass Imports {}\n", eclipseFormatter.format(file, before, settings))
+        assertEquals(2, eclipseFormatter.formatterCreations)
+    }
+
+    fun testRebuildsFormatterWhenSettingsChange() {
+        val formatterFile = File(tempDir, "formatter.xml")
+        formatterFile.writeText(profileXml(2))
+
+        val settings = SpotlessFormatSettings.State()
+        settings.formatterXmlPath = formatterFile.absolutePath
+        val file = myFixture.configureByText("Settings.java", "class Settings {}").virtualFile
+        val text = "class Settings {}"
+
+        eclipseFormatter.format(file, text, settings, 17)
+        eclipseFormatter.format(file, text, settings, 21)
+        assertEquals("a different Java release needs a new formatter", 2, eclipseFormatter.formatterCreations)
+
+        eclipseFormatter.format(file, text, settings.copy().also { it.formatterProfile = "Other" }, 21)
+        assertEquals("a different profile needs a new formatter", 3, eclipseFormatter.formatterCreations)
+
+        eclipseFormatter.format(file, text, settings.copy().also { it.formatterXmlPath = "" }, 21)
+        assertEquals("a removed configuration needs a new formatter", 4, eclipseFormatter.formatterCreations)
+    }
+
+    fun testRebuildsFormatterWhenBuildConfigurationChanges() {
+        val before = "import com.example.Foo;\nimport java.util.List;\n\nclass Build {}\n"
+        val file = myFixture.configureByText("Build.java", before).virtualFile
+
+        val settings = SpotlessFormatSettings.State()
+        settings.fromBuildConfiguration = true
+        settings.inlineImportOrder = listOf("java", "com")
+        assertEquals("import java.util.List;\n\nimport com.example.Foo;\n\nclass Build {}\n", eclipseFormatter.format(file, before, settings, 21))
+        assertEquals(1, eclipseFormatter.formatterCreations)
+
+        // An import order changed in the build file must not reuse the formatter of the old order.
+        settings.inlineImportOrder = listOf("com", "java")
+        assertEquals("import com.example.Foo;\n\nimport java.util.List;\n\nclass Build {}\n", eclipseFormatter.format(file, before, settings, 21))
+        assertEquals(2, eclipseFormatter.formatterCreations)
+
+        // Eclipse defaults from the build file differ from the IDE settings without a formatter XML.
+        settings.fromBuildConfiguration = false
+        eclipseFormatter.format(file, before, settings, 21)
+        assertEquals(3, eclipseFormatter.formatterCreations)
+    }
+
     fun testJavaSourceLevelMapping() {
         assertEquals("1.8", EclipseFormatter.javaSourceLevel(8))
         assertEquals("17", EclipseFormatter.javaSourceLevel(null))
