@@ -17,11 +17,13 @@
         </ul>
         An optional <b>license header</b> file can be applied to Java files in every mode.
         Formatting can run as an <i>Action on Save</i> and can optionally replace the <i>Reformat Code</i> action
-        for configured file extensions.
+        for configured file extensions. A commit check reports committed files that are not formatted, like
+        <code>spotlessCheck</code>.
         ]]></description>
 
     <depends>com.intellij.modules.platform</depends>
     <depends>com.intellij.modules.java</depends>
+    <depends optional="true" config-file="spotless-vcs.xml">com.intellij.modules.vcs</depends>
 
     <resource-bundle>messages.SpotlessBundle</resource-bundle>
 
