@@ -38,11 +38,11 @@ import de.spotlessformatplugin.services.SpotlessNotifier
 import de.spotlessformatplugin.services.formatters.GoogleJavaFormatFormatter
 import de.spotlessformatplugin.services.formatters.PalantirJavaFormatFormatter
 import de.spotlessformatplugin.settings.SpotlessFormatSettings
+import org.jetbrains.annotations.TestOnly
 import java.awt.Font
 import java.awt.datatransfer.StringSelection
 import java.io.File
 import java.io.IOException
-import javax.swing.ButtonGroup
 import javax.swing.JComponent
 import javax.swing.JLabel
 import javax.swing.event.DocumentEvent
@@ -93,6 +93,11 @@ class ExportBuildConfigDialog(
     private lateinit var insertRadioButton: JBRadioButton
     private lateinit var clipboardRadioButton: JBRadioButton
     private lateinit var enableBuildConfigurationCheckBox: JBCheckBox
+
+    /** The radio buttons for inserting into the build file and copying to the clipboard. */
+    @get:TestOnly
+    internal val modeRadioButtons: List<JBRadioButton>
+        get() = listOf(insertRadioButton, clipboardRadioButton)
 
     init {
         title = message("export.dialog.title")
@@ -157,11 +162,14 @@ class ExportBuildConfigDialog(
                 }
                 cell(JBScrollPane(previewArea)).align(Align.FILL)
             }.resizableRow()
-            row {
-                insertRadioButton = cell(JBRadioButton(message("export.mode.insert"))).component
-            }
-            row {
-                clipboardRadioButton = cell(JBRadioButton(message("export.mode.clipboard"))).component
+            // Radio buttons must be created inside buttonsGroup; the Kotlin UI DSL throws otherwise.
+            buttonsGroup {
+                row {
+                    insertRadioButton = radioButton(message("export.mode.insert")).component
+                }
+                row {
+                    clipboardRadioButton = radioButton(message("export.mode.clipboard")).component
+                }
             }
             row {
                 enableBuildConfigurationCheckBox = checkBox(message("export.enable.build.config"))
@@ -172,10 +180,6 @@ class ExportBuildConfigDialog(
         }
 
         ratchetField.text = BuildConfigExporter.DEFAULT_RATCHET_FROM
-        ButtonGroup().apply {
-            add(insertRadioButton)
-            add(clipboardRadioButton)
-        }
         enableBuildConfigurationCheckBox.isSelected = baseSettings.formatter != null && !baseSettings.hasMultipleProfiles
         singleProfileCheckBox?.isSelected = true
 
