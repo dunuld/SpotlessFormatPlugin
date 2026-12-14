@@ -42,7 +42,6 @@ import java.awt.Font
 import java.awt.datatransfer.StringSelection
 import java.io.File
 import java.io.IOException
-import javax.swing.ButtonGroup
 import javax.swing.JComponent
 import javax.swing.JLabel
 import javax.swing.event.DocumentEvent
@@ -157,11 +156,14 @@ class ExportBuildConfigDialog(
                 }
                 cell(JBScrollPane(previewArea)).align(Align.FILL)
             }.resizableRow()
-            row {
-                insertRadioButton = cell(JBRadioButton(message("export.mode.insert"))).component
-            }
-            row {
-                clipboardRadioButton = cell(JBRadioButton(message("export.mode.clipboard"))).component
+            // Radio buttons must be created inside buttonsGroup; the Kotlin UI DSL throws otherwise.
+            buttonsGroup {
+                row {
+                    insertRadioButton = radioButton(message("export.mode.insert")).component
+                }
+                row {
+                    clipboardRadioButton = radioButton(message("export.mode.clipboard")).component
+                }
             }
             row {
                 enableBuildConfigurationCheckBox = checkBox(message("export.enable.build.config"))
@@ -172,10 +174,6 @@ class ExportBuildConfigDialog(
         }
 
         ratchetField.text = BuildConfigExporter.DEFAULT_RATCHET_FROM
-        ButtonGroup().apply {
-            add(insertRadioButton)
-            add(clipboardRadioButton)
-        }
         enableBuildConfigurationCheckBox.isSelected = baseSettings.formatter != null && !baseSettings.hasMultipleProfiles
         singleProfileCheckBox?.isSelected = true
 
