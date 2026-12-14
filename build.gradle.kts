@@ -38,6 +38,7 @@ dependencies {
 
     implementation(libs.spotless.lib)
     implementation(libs.google.java.format)
+    implementation(libs.palantir.java.format)
     implementation(libs.eclipseJdtCore)
 
     testImplementation(libs.junit.jupiter)

@@ -11,7 +11,7 @@
 
 # Spotless Formatter Plugin for IntelliJ IDEA
 
-**SpotlessFormatPlugin** brings [Spotless](https://github.com/diffplug/spotless)-style formatting directly into IntelliJ IDEA. It helps teams enforce consistent formatting with **Eclipse XML formatters**, **Google Java Format**, or the **generic Spotless steps** (trailing whitespace, final newline, import order).
+**SpotlessFormatPlugin** brings [Spotless](https://github.com/diffplug/spotless)-style formatting directly into IntelliJ IDEA. It helps teams enforce consistent formatting with **Eclipse XML formatters**, **Google Java Format**, **Palantir Java Format**, or the **generic Spotless steps** (trailing whitespace, final newline, import order), plus an optional **license header**.
 
 > ℹ️ The plugin runs the formatters itself. It does **not** read or execute Spotless build configuration (`spotless { ... }` in Gradle or Maven).
 
@@ -22,7 +22,9 @@
 - 🛠️ **Multiple Formatter Engines**:
   - **Eclipse Formatter**: Formats Java files using shared Eclipse JDT formatter XML profiles and `.importorder` files with the embedded Eclipse JDT core formatter. Named profiles in the XML file are detected automatically. The Java source level is taken from the file's module. Other file types only get trailing-whitespace and final-newline fixes.
   - **Google Java Format**: Formats Java files according to the Google Java Style Guide using the bundled google-java-format. Optionally removes unused imports and sorts imports, like the google-java-format CLI does by default.
+  - **Palantir Java Format**: Formats Java files in the Palantir style (a google-java-format variant with 4-space indentation and 120 columns) using the bundled palantir-java-format. Optionally removes unused imports and sorts imports.
   - **Generic Spotless Steps**: Trims trailing whitespace, ensures a final newline and, for Java files, applies an optional import order file.
+- 📜 **License Header**: Optionally applies a license header file to Java files in every mode, using Spotless' license header step (`$YEAR` is replaced by the current year, existing years are kept).
 - 🔍 **Hierarchical Import Order Lookup**: In the generic mode, a relative import order path is searched upwards from the formatted file, up to the project root. This works well for multi-module projects.
 - 💾 **Actions on Save**: Formats files when you save them explicitly, integrated in **Settings > Tools > Actions on Save**. Formatting runs in the background, only for files of the current project, and the formatted content is what gets saved.
 - ⌨️ **Reformat Code Integration**: Optionally registers Spotless as a formatting service for IntelliJ's **Reformat Code** (`Cmd+Alt+L` on macOS / `Ctrl+Alt+L` on Windows/Linux), using the official IntelliJ formatting API instead of replacing the action. Whole files with a configured extension are formatted with Spotless - also when reformatting directories or multiple files. Selections, other files and automatic formatting (e.g. after refactorings) keep using the IDE formatter.
@@ -78,17 +80,20 @@ Spotless Formatter Settings
 │
 ├── (Mode: Formatter)
 │   ├── Formatter Selection:
-│   │   └── Formatter type: [ Eclipse | Google Java Format ]
+│   │   └── Formatter type: [ Eclipse | Google Java Format | Palantir Java Format ]
 │   ├── Eclipse:
 │   │   ├── Formatter XML: (path to eclipse-formatter.xml)
 │   │   ├── Formatter profile: [ Default | CustomProfile ]
 │   │   └── Import order file: (path to custom.importorder)
-│   └── Google Java Format:
+│   ├── Google Java Format:
+│   │   └── [x] Remove unused imports and sort imports
+│   └── Palantir Java Format:
 │       └── [x] Remove unused imports and sort imports
 │
 ├── (Mode: Generic Spotless steps)
 │   └── Import order file: (optional, e.g. config/java.importorder)
 │
+├── License header file: (optional, e.g. config/license-header.txt)
 ├── Supported extensions: java,xml
 ├── [x] Show error notifications
 └── [ ] Show a notification after each successful formatting
@@ -119,12 +124,20 @@ Select and configure a specific formatting engine:
 - **Google Java Format**:
   - Uses the google-java-format version bundled with the plugin (shown in the settings). Applies to `.java` files.
   - **Remove unused imports and sort imports**: Enabled by default, matching the google-java-format CLI.
+- **Palantir Java Format**:
+  - Uses the palantir-java-format version bundled with the plugin (shown in the settings) with the Palantir style. Applies to `.java` files.
+  - **Remove unused imports and sort imports**: Enabled by default (separate option from Google Java Format).
 
 #### Mode: Generic Spotless Steps
 Trims trailing whitespace and ensures a final newline for all supported files.
 - **Import order file** *(optional)*: An Eclipse-style import order file (e.g. `java.importorder`) applied to Java files.
   - *Hierarchical Search*: A relative path is searched upwards from the folder of the formatted file, but never above the project root. If nothing is found there, the path is resolved against the project root.
   - Spotless build scripts such as `spotless.gradle` are **not** evaluated. If such a file is configured, only the whitespace steps are applied and a warning is shown.
+
+#### License Header (all modes)
+- **License header file** *(optional)*: Applied to Java files after the formatter, like `licenseHeaderFile` in a Spotless build configuration. Everything before the first `package`, `import`, `class`, `public` or `module` keyword is replaced by the content of the file.
+  - `$YEAR` in the file is replaced by the current year when the header is added; years in an existing matching header are kept.
+  - The path is resolved against the project root. If the file does not exist, Java files are not formatted and a configuration error is shown.
 
 ---
 
@@ -179,9 +192,11 @@ Pre-configured run targets located under `.run/`:
 │   │   │   │   ├── formatters/          # Engine implementations:
 │   │   │   │   │   ├── EclipseFormatter.kt
 │   │   │   │   │   ├── GoogleJavaFormatFormatter.kt
+│   │   │   │   │   ├── LicenseHeaderFormatter.kt
+│   │   │   │   │   ├── PalantirJavaFormatFormatter.kt
 │   │   │   │   │   └── SpotlessConfigFormatter.kt
 │   │   │   │   ├── DocumentUpdater.kt   # Applies results as minimal line edits
-│   │   │   │   ├── JdkCompilerAccess.kt # Grants google-java-format access to jdk.compiler
+│   │   │   │   ├── JdkCompilerAccess.kt # Grants google-/palantir-java-format access to jdk.compiler
 │   │   │   │   ├── SpotlessConfigResolver.kt
 │   │   │   │   ├── NotificationDeduplicator.kt # Shows an identical problem only once
 │   │   │   │   ├── SpotlessNotifier.kt

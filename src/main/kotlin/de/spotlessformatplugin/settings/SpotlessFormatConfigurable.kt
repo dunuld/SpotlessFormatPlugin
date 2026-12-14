@@ -19,6 +19,7 @@ import de.spotlessformatplugin.services.SpotlessPaths
 import de.spotlessformatplugin.services.SpotlessStatus
 import de.spotlessformatplugin.services.formatters.EclipseFormatter
 import de.spotlessformatplugin.services.formatters.GoogleJavaFormatFormatter
+import de.spotlessformatplugin.services.formatters.PalantirJavaFormatFormatter
 import de.spotlessformatplugin.statusbar.SpotlessStatusBarWidgetFactory
 import javax.swing.DefaultComboBoxModel
 import javax.swing.JCheckBox
@@ -40,6 +41,8 @@ class SpotlessFormatConfigurable(private val project: Project) : SearchableConfi
     private var formatterProfileComboBox: ComboBox<String>? = null
     private var importOrderField: TextFieldWithBrowseButton? = null
     private var gjfFixImportsCheckBox: JCheckBox? = null
+    private var palantirFixImportsCheckBox: JCheckBox? = null
+    private var licenseHeaderField: TextFieldWithBrowseButton? = null
     private var spotlessConfigField: TextFieldWithBrowseButton? = null
     private var supportedExtensionsField: JTextField? = null
     private var executeOnSaveCheckBox: JCheckBox? = null
@@ -137,6 +140,16 @@ class SpotlessFormatConfigurable(private val project: Project) : SearchableConfi
             }.visibleIf(createFormatterTypePredicate(SpotlessFormatSettings.FormatterType.GOOGLE_JAVA_FORMAT))
                 .enabledIf(spotlessUsed)
 
+            group(message("settings.group.palantir")) {
+                row {
+                    palantirFixImportsCheckBox = checkBox(message("settings.palantir.fix.imports"))
+                        .comment(message("settings.palantir.version.comment", PalantirJavaFormatFormatter.BUNDLED_VERSION))
+                        .enabledIf(spotlessUsed)
+                        .component
+                }
+            }.visibleIf(createFormatterTypePredicate(SpotlessFormatSettings.FormatterType.PALANTIR_JAVA_FORMAT))
+                .enabledIf(spotlessUsed)
+
             group(message("settings.group.generic")) {
                 row(message("settings.generic.import.order.label")) {
                     spotlessConfigField = cell(fileField(
@@ -148,6 +161,16 @@ class SpotlessFormatConfigurable(private val project: Project) : SearchableConfi
                 }
             }.visibleIf(createConfigurationModePredicate(SpotlessFormatSettings.ConfigurationMode.SPOTLESS))
                 .enabledIf(spotlessUsed)
+
+            row(message("settings.license.header.label")) {
+                licenseHeaderField = cell(fileField(
+                    FileChooserDescriptorFactory.singleFile()
+                        .withTitle(message("settings.license.header.chooser.title"))
+                )).comment(message("settings.license.header.comment"))
+                    .validatePath()
+                    .enabledIf(spotlessUsed)
+                    .component
+            }
 
             row(message("settings.extensions.label")) {
                 supportedExtensionsField = textField()
@@ -244,6 +267,8 @@ class SpotlessFormatConfigurable(private val project: Project) : SearchableConfi
                 currentProfile != state.formatterProfile ||
                 importOrderField?.text != state.importOrderPath ||
                 gjfFixImportsCheckBox?.isSelected != state.gjfFixImports ||
+                palantirFixImportsCheckBox?.isSelected != state.palantirFixImports ||
+                licenseHeaderField?.text != state.licenseHeaderPath ||
                 spotlessConfigField?.text != state.spotlessConfigPath ||
                 supportedExtensionsField?.text != state.supportedExtensions ||
                 currentExecuteOnSave != state.executeOnSave ||
@@ -261,6 +286,8 @@ class SpotlessFormatConfigurable(private val project: Project) : SearchableConfi
         state.formatterProfile = formatterProfileComboBox?.selectedItem as? String ?: defaults.formatterProfile
         state.importOrderPath = importOrderField?.text ?: defaults.importOrderPath
         state.gjfFixImports = gjfFixImportsCheckBox?.isSelected ?: defaults.gjfFixImports
+        state.palantirFixImports = palantirFixImportsCheckBox?.isSelected ?: defaults.palantirFixImports
+        state.licenseHeaderPath = licenseHeaderField?.text ?: defaults.licenseHeaderPath
         state.spotlessConfigPath = spotlessConfigField?.text ?: defaults.spotlessConfigPath
         state.supportedExtensions = supportedExtensionsField?.text ?: defaults.supportedExtensions
         state.executeOnSave = executeOnSaveCheckBox?.isSelected ?: pendingExecuteOnSave ?: defaults.executeOnSave
@@ -283,6 +310,8 @@ class SpotlessFormatConfigurable(private val project: Project) : SearchableConfi
             updateProfileComboBox(state.formatterProfile)
             importOrderField?.text = state.importOrderPath
             gjfFixImportsCheckBox?.isSelected = state.gjfFixImports
+            palantirFixImportsCheckBox?.isSelected = state.palantirFixImports
+            licenseHeaderField?.text = state.licenseHeaderPath
             spotlessConfigField?.text = state.spotlessConfigPath
             supportedExtensionsField?.text = state.supportedExtensions
             executeOnSaveCheckBox?.isSelected = pendingExecuteOnSave ?: state.executeOnSave
@@ -304,6 +333,8 @@ class SpotlessFormatConfigurable(private val project: Project) : SearchableConfi
         formatterProfileComboBox = null
         importOrderField = null
         gjfFixImportsCheckBox = null
+        palantirFixImportsCheckBox = null
+        licenseHeaderField = null
         spotlessConfigField = null
         supportedExtensionsField = null
         overrideReformatCheckBox = null

@@ -7,6 +7,8 @@
 ### Added
 
 - Commit check *Check Spotless formatting* (like `spotlessCheck`): reports committed files that are not formatted according to the Spotless settings, without modifying them, and offers to format them.
+- Palantir Java Format as a third formatter type, using the bundled palantir-java-format (Palantir style, 120 columns, version shown in the settings). Like Google Java Format, it can remove unused imports and sort imports (own option, enabled by default).
+- Optional license header file, applied to Java files in every mode with Spotless' license header step (like `licenseHeaderFile` in Spotless). `$YEAR` is replaced by the current year, years in an existing header are kept. A missing header file is reported as a configuration error.
 - Status bar widget showing `Spotless: OK / warning / error` with the last problem as tooltip while Spotless is used (on save or for Reformat Code). A click opens the plugin settings.
 
 ### Changed
