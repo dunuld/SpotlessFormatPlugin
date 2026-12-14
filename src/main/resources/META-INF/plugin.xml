@@ -15,11 +15,13 @@
             <li><b>Generic Spotless steps</b>: trailing whitespace, final newline and optional import order</li>
         </ul>
         Formatting can run as an <i>Action on Save</i> and can optionally be used by <i>Reformat Code</i>
-        for whole files with configured extensions.
+        for whole files with configured extensions. A commit check reports committed files that are not formatted,
+        like <code>spotlessCheck</code>.
         ]]></description>
 
     <depends>com.intellij.modules.platform</depends>
     <depends>com.intellij.modules.java</depends>
+    <depends optional="true" config-file="spotless-vcs.xml">com.intellij.modules.vcs</depends>
 
     <resource-bundle>messages.SpotlessBundle</resource-bundle>
 
