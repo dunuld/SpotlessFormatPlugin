@@ -9,12 +9,16 @@
 - Commit check *Check Spotless formatting* (like `spotlessCheck`): reports committed files that are not formatted according to the Spotless settings, without modifying them, and offers to format them.
 - Palantir Java Format as a third formatter type, using the bundled palantir-java-format (Palantir style, 120 columns, version shown in the settings). Like Google Java Format, it can remove unused imports and sort imports (own option, enabled by default).
 - Optional license header file, applied to Java files in every mode with Spotless' license header step (like `licenseHeaderFile` in Spotless). `$YEAR` is replaced by the current year, years in an existing header are kept. A missing header file is reported as a configuration error.
+- Status bar widget showing `Spotless: OK / warning / error` with the last problem as tooltip while Spotless is used (on save or for Reformat Code). A click opens the plugin settings.
 
 ### Changed
+
+- Less noisy notifications: an identical error or warning is shown only once until a file was formatted successfully, the settings changed or 10 minutes passed, instead of a balloon on every save.
 
 - Requires IntelliJ IDEA 2026.1 (build 261) or newer, the first version that runs on Java 25. This is needed for Eclipse JDT Core 3.48, which requires Java 25. The project now builds with a Java 25 toolchain.
 - Updated Eclipse JDT Core to 3.48.0 and Kotlin to 2.5.0.
 - Parsed formatter configurations, import order steps and formatter instances are cached and reused instead of being rebuilt for every formatted file. The cache is invalidated automatically when a configuration file (path, modification time or size) or a relevant setting changes.
+- The *Reformat Code* option now uses IntelliJ's formatting service API instead of replacing the Reformat Code action. Spotless formats whole files with a supported extension in the background, including when reformatting directories; selections and automatic formatting (e.g. after refactorings) keep using the IDE formatter.
 
 ## [0.3.0] - 2026-11-09
 

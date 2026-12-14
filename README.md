@@ -27,12 +27,13 @@
 - 📜 **License Header**: Optionally applies a license header file to Java files in every mode, using Spotless' license header step (`$YEAR` is replaced by the current year, existing years are kept).
 - 🔍 **Hierarchical Import Order Lookup**: In the generic mode, a relative import order path is searched upwards from the formatted file, up to the project root. This works well for multi-module projects.
 - 💾 **Actions on Save**: Formats files when you save them explicitly, integrated in **Settings > Tools > Actions on Save**. Formatting runs in the background, only for files of the current project, and the formatted content is what gets saved.
-- ⌨️ **Reformat Code Action Override**: Optionally replaces IntelliJ's **Reformat Code** action (`Cmd+Alt+L` on macOS / `Ctrl+Alt+L` on Windows/Linux). When every selected file has a configured extension, those files are formatted with Spotless. Directories and other files keep the standard behavior.
+- ⌨️ **Reformat Code Integration**: Optionally registers Spotless as a formatting service for IntelliJ's **Reformat Code** (`Cmd+Alt+L` on macOS / `Ctrl+Alt+L` on Windows/Linux), using the official IntelliJ formatting API instead of replacing the action. Whole files with a configured extension are formatted with Spotless - also when reformatting directories or multiple files. Selections, other files and automatic formatting (e.g. after refactorings) keep using the IDE formatter.
 - ✅ **Commit Check**: Like `spotlessCheck` in the build, the **Check Spotless formatting** option in the commit dialog reports committed files that are not formatted according to the plugin settings. Files are not modified by the check; the reported problem offers **Format with Spotless**.
 - ✍️ **Safe Editing**: Only changed lines are replaced, so the caret, folding and undo history are preserved. If you keep typing while a slow formatter runs, the result is discarded instead of overwriting your changes.
 - ⚙️ **Configurable File Extensions**: Define the comma-separated file extensions that are formatted (default: `java,xml`).
 - 📁 **Per-Project, Shareable Configuration**: Settings are saved per project (`.idea/spotless-format-settings.xml`). Relative paths and `$PROJECT_DIR$` are resolved against the project root, so the settings work on every machine.
-- 🚨 **Validation & Notifications**: Live validation in the settings UI. Error notifications are on by default. Success notifications are optional.
+- 🚨 **Validation & Notifications**: Live validation in the settings UI. Error notifications are on by default, but the same problem is shown only once until a file was formatted successfully, the settings changed or 10 minutes passed. Success notifications are optional.
+- 📊 **Status Bar Widget**: While Spotless is used (on save or for Reformat Code), the status bar shows `Spotless: OK`, `Spotless: warning` or `Spotless: error` with the last problem as tooltip. Click it to open the plugin settings.
 
 ---
 
@@ -103,9 +104,9 @@ All paths can be absolute, relative to the project root, or use `$PROJECT_DIR$`.
 ### 1. General Controls
 - **Execute Spotless on save for changed files**: When enabled, project files matching the supported extensions are formatted when you save them explicitly (for example with `Cmd+S` / `Ctrl+S`).
   > 💡 **Actions on Save**: You can also toggle this option directly under **Settings > Tools > Actions on Save > "Format changed files with Spotless"**.
-- **Use Spotless when running IntelliJ's reformat code action**: When enabled, pressing `Cmd+Alt+L` (macOS) / `Ctrl+Alt+L` (Windows/Linux) formats the selected files with Spotless instead of the standard IDE formatter. This only applies when every selected file has a supported extension; otherwise the IDE formatter runs.
+- **Use Spotless when running IntelliJ's reformat code action**: When enabled, **Reformat Code** (`Cmd+Alt+L` on macOS / `Ctrl+Alt+L` on Windows/Linux, also on directories) formats whole files with a supported extension with Spotless instead of the standard IDE formatter. Formatting runs in the background with a progress indicator. Reformatting a selection, files with other extensions and automatic formatting (for example after refactorings) still use the IDE formatter. *Optimize Imports* is not affected.
 - **Supported Extensions**: Comma-separated list of file extensions to format (e.g., `java,xml,kt`).
-- **Show error notifications**: Balloon notifications for configuration problems and formatting errors (on by default).
+- **Show error notifications**: Balloon notifications for configuration problems and formatting errors (on by default). An identical problem is shown only once until a file was formatted successfully, the settings changed or 10 minutes passed, so a broken configuration does not produce a balloon on every save. The current status is always visible in the status bar widget.
 - **Show a notification after each successful formatting**: Off by default, so saving does not produce a balloon every time.
 
 ### Commit Check
@@ -184,8 +185,9 @@ Pre-configured run targets located under `.run/`:
 │   ├── main/
 │   │   ├── kotlin/de/spotlessformatplugin/
 │   │   │   ├── SpotlessBundle.kt        # Localized UI and notification texts
-│   │   │   ├── actions/                 # Reformat Code action wrapper and installer
 │   │   │   ├── actionsonsave/           # Actions on Save integration (SpotlessActionOnSave, info provider)
+│   │   │   ├── formatting/              # Formatting service used by Reformat Code
+│   │   │   ├── statusbar/               # "Spotless: OK / error" status bar widget
 │   │   │   ├── services/                # Core formatting services & logic
 │   │   │   │   ├── formatters/          # Engine implementations:
 │   │   │   │   │   ├── EclipseFormatter.kt
@@ -196,9 +198,11 @@ Pre-configured run targets located under `.run/`:
 │   │   │   │   ├── DocumentUpdater.kt   # Applies results as minimal line edits
 │   │   │   │   ├── JdkCompilerAccess.kt # Grants google-/palantir-java-format access to jdk.compiler
 │   │   │   │   ├── SpotlessConfigResolver.kt
+│   │   │   │   ├── NotificationDeduplicator.kt # Shows an identical problem only once
 │   │   │   │   ├── SpotlessNotifier.kt
 │   │   │   │   ├── SpotlessPaths.kt     # Project-relative path resolution
 │   │   │   │   ├── SpotlessRunner.kt    # Snapshot -> format in background -> apply if unchanged
+│   │   │   │   ├── SpotlessStatus.kt    # Last problem and shown notifications per project
 │   │   │   │   └── SpotlessSettingsValidator.kt
 │   │   │   └── settings/                # Settings UI and Persistent State Component
 │   │   │       ├── SpotlessFormatConfigurable.kt
@@ -208,8 +212,8 @@ Pre-configured run targets located under `.run/`:
 │   │       └── META-INF/                # plugin.xml & plugin icon
 │   └── test/
 │       └── kotlin/de/spotlessformatplugin/
-│           ├── actions/                 # Reformat action tests
 │           ├── actionsonsave/           # Actions on save tests
+│           ├── formatting/              # Formatting service tests
 │           ├── services/                # Service & Formatter unit tests
 │           └── settings/                # Settings tests
 ├── build.gradle.kts                     # Gradle build script

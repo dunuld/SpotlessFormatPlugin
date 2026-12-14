@@ -16,9 +16,11 @@ import com.intellij.ui.layout.or
 import com.intellij.ui.layout.selected
 import de.spotlessformatplugin.SpotlessBundle.message
 import de.spotlessformatplugin.services.SpotlessPaths
+import de.spotlessformatplugin.services.SpotlessStatus
 import de.spotlessformatplugin.services.formatters.EclipseFormatter
 import de.spotlessformatplugin.services.formatters.GoogleJavaFormatFormatter
 import de.spotlessformatplugin.services.formatters.PalantirJavaFormatFormatter
+import de.spotlessformatplugin.statusbar.SpotlessStatusBarWidgetFactory
 import javax.swing.DefaultComboBoxModel
 import javax.swing.JCheckBox
 import javax.swing.JComponent
@@ -75,7 +77,9 @@ class SpotlessFormatConfigurable(private val project: Project) : SearchableConfi
             }
 
             row {
-                overrideReformatCheckBox = checkBox(message("settings.override.reformat")).component
+                overrideReformatCheckBox = checkBox(message("settings.override.reformat"))
+                    .comment(message("settings.override.reformat.comment"))
+                    .component
             }
 
             // The formatter settings are needed as soon as Spotless is used in any way.
@@ -291,6 +295,9 @@ class SpotlessFormatConfigurable(private val project: Project) : SearchableConfi
         state.enableNotifications = enableNotificationsCheckBox?.isSelected ?: defaults.enableNotifications
         state.showSuccessNotifications = showSuccessNotificationsCheckBox?.isSelected ?: defaults.showSuccessNotifications
         pendingExecuteOnSave = null
+        // Show problems again after the settings changed and show or hide the status bar widget.
+        SpotlessStatus.getInstance(project).settingsChanged()
+        SpotlessStatusBarWidgetFactory.update(project)
     }
 
     override fun reset() {

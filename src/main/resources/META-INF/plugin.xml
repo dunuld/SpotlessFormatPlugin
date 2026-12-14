@@ -16,9 +16,9 @@
             <li><b>Generic Spotless steps</b>: trailing whitespace, final newline and optional import order</li>
         </ul>
         An optional <b>license header</b> file can be applied to Java files in every mode.
-        Formatting can run as an <i>Action on Save</i> and can optionally replace the <i>Reformat Code</i> action
-        for configured file extensions. A commit check reports committed files that are not formatted, like
-        <code>spotlessCheck</code>.
+        Formatting can run as an <i>Action on Save</i> and can optionally be used by <i>Reformat Code</i>
+        for whole files with configured extensions. A commit check reports committed files that are not formatted,
+        like <code>spotlessCheck</code>.
         ]]></description>
 
     <depends>com.intellij.modules.platform</depends>
@@ -42,6 +42,9 @@
                            key="notification.group.spotless"
                            bundle="messages.SpotlessBundle"/>
 
-        <postStartupActivity implementation="de.spotlessformatplugin.actions.SpotlessReformatActionStartupActivity"/>
+        <statusBarWidgetFactory id="de.spotlessformatplugin.SpotlessStatus"
+                                implementation="de.spotlessformatplugin.statusbar.SpotlessStatusBarWidgetFactory"/>
+
+        <formattingService implementation="de.spotlessformatplugin.formatting.SpotlessFormattingService"/>
     </extensions>
 </idea-plugin>
