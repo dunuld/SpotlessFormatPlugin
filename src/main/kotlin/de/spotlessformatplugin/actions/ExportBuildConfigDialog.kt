@@ -38,6 +38,7 @@ import de.spotlessformatplugin.services.SpotlessNotifier
 import de.spotlessformatplugin.services.formatters.GoogleJavaFormatFormatter
 import de.spotlessformatplugin.services.formatters.PalantirJavaFormatFormatter
 import de.spotlessformatplugin.settings.SpotlessFormatSettings
+import org.jetbrains.annotations.TestOnly
 import java.awt.Font
 import java.awt.datatransfer.StringSelection
 import java.io.File
@@ -92,6 +93,11 @@ class ExportBuildConfigDialog(
     private lateinit var insertRadioButton: JBRadioButton
     private lateinit var clipboardRadioButton: JBRadioButton
     private lateinit var enableBuildConfigurationCheckBox: JBCheckBox
+
+    /** The radio buttons for inserting into the build file and copying to the clipboard. */
+    @get:TestOnly
+    internal val modeRadioButtons: List<JBRadioButton>
+        get() = listOf(insertRadioButton, clipboardRadioButton)
 
     init {
         title = message("export.dialog.title")

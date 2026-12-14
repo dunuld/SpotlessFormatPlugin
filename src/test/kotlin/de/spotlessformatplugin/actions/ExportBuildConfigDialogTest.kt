@@ -2,10 +2,8 @@ package de.spotlessformatplugin.actions
 
 import com.intellij.openapi.ui.DialogWrapper
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
-import com.intellij.util.ui.UIUtil
 import de.spotlessformatplugin.settings.SpotlessFormatSettings
 import javax.swing.DefaultButtonModel
-import javax.swing.JRadioButton
 
 class ExportBuildConfigDialogTest : BasePlatformTestCase() {
 
@@ -13,12 +11,11 @@ class ExportBuildConfigDialogTest : BasePlatformTestCase() {
     fun testDialogPanelIsBuilt() {
         val dialog = ExportBuildConfigDialog(project, SpotlessFormatSettings.State(), enableBuildConfiguration = {})
         try {
-            val radioButtons = UIUtil.findComponentsOfType(dialog.contentPanel, JRadioButton::class.java)
-            assertEquals(2, radioButtons.size)
-            val group = (radioButtons[0].model as DefaultButtonModel).group
-            assertNotNull(group)
-            assertSame(group, (radioButtons[1].model as DefaultButtonModel).group)
-            assertEquals(1, radioButtons.count { it.isSelected })
+            val (insert, clipboard) = dialog.modeRadioButtons
+            val group = (insert.model as DefaultButtonModel).group
+            assertNotNull("radio buttons must be in a button group", group)
+            assertSame(group, (clipboard.model as DefaultButtonModel).group)
+            assertTrue("exactly one mode must be selected", insert.isSelected != clipboard.isSelected)
         } finally {
             dialog.close(DialogWrapper.CANCEL_EXIT_CODE)
         }
