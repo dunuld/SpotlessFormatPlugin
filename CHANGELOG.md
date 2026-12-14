@@ -6,6 +6,7 @@
 
 ### Added
 
+- Commit check *Check Spotless formatting* (like `spotlessCheck`): reports committed files that are not formatted according to the Spotless settings, without modifying them, and offers to format them.
 - Status bar widget showing `Spotless: OK / warning / error` with the last problem as tooltip while Spotless is used (on save or for Reformat Code). A click opens the plugin settings.
 
 ### Changed

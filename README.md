@@ -26,6 +26,7 @@
 - 🔍 **Hierarchical Import Order Lookup**: In the generic mode, a relative import order path is searched upwards from the formatted file, up to the project root. This works well for multi-module projects.
 - 💾 **Actions on Save**: Formats files when you save them explicitly, integrated in **Settings > Tools > Actions on Save**. Formatting runs in the background, only for files of the current project, and the formatted content is what gets saved.
 - ⌨️ **Reformat Code Action Override**: Optionally replaces IntelliJ's **Reformat Code** action (`Cmd+Alt+L` on macOS / `Ctrl+Alt+L` on Windows/Linux). When every selected file has a configured extension, those files are formatted with Spotless. Directories and other files keep the standard behavior.
+- ✅ **Commit Check**: Like `spotlessCheck` in the build, the **Check Spotless formatting** option in the commit dialog reports committed files that are not formatted according to the plugin settings. Files are not modified by the check; the reported problem offers **Format with Spotless**.
 - ✍️ **Safe Editing**: Only changed lines are replaced, so the caret, folding and undo history are preserved. If you keep typing while a slow formatter runs, the result is discarded instead of overwriting your changes.
 - ⚙️ **Configurable File Extensions**: Define the comma-separated file extensions that are formatted (default: `java,xml`).
 - 📁 **Per-Project, Shareable Configuration**: Settings are saved per project (`.idea/spotless-format-settings.xml`). Relative paths and `$PROJECT_DIR$` are resolved against the project root, so the settings work on every machine.
@@ -102,6 +103,9 @@ All paths can be absolute, relative to the project root, or use `$PROJECT_DIR$`.
 - **Supported Extensions**: Comma-separated list of file extensions to format (e.g., `java,xml,kt`).
 - **Show error notifications**: Balloon notifications for configuration problems and formatting errors (on by default). An identical problem is shown only once until a file was formatted successfully, the settings changed or 10 minutes passed, so a broken configuration does not produce a balloon on every save. The current status is always visible in the status bar widget.
 - **Show a notification after each successful formatting**: Off by default, so saving does not produce a balloon every time.
+
+### Commit Check
+Enable **Check Spotless formatting** in the commit dialog (or under **Settings > Version Control > Commit**, *Commit Checks*). Before the commit, the configured formatter is run on every committed project file with a supported extension, and its output is compared with the file content. Files that would change are listed as a commit problem; **Format with Spotless** formats them, so you can review and commit again. The check never modifies files and shows no formatter notifications; files the formatter cannot process (for example syntax errors) are logged and do not block the commit.
 
 ### 2. Configuration Modes
 

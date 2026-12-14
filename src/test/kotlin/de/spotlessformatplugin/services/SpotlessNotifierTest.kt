@@ -60,6 +60,22 @@ class SpotlessNotifierTest : BasePlatformTestCase() {
         assertEquals(3, received.size)
     }
 
+    fun testQuietRunsDoNotAffectStatusOrDeduplication() {
+        val notifier = SpotlessNotifier(project)
+        SpotlessNotifier.quietly { notifier.notifyConfigurationError("missing file") }
+        assertEmpty(received)
+        assertNull(SpotlessStatus.getInstance(project).problem)
+
+        // The problem was never shown, so it must not be suppressed afterwards.
+        notifier.notifyConfigurationError("missing file")
+        assertEquals(1, received.size)
+
+        // A quiet success (e.g. the commit check) must not reset the deduplication either.
+        SpotlessNotifier.quietly { notifier.notifySuccess("formatted") }
+        notifier.notifyConfigurationError("missing file")
+        assertEquals(1, received.size)
+    }
+
     fun testProblemsAreShownAgainAfterSettingsChange() {
         val notifier = SpotlessNotifier(project)
         notifier.notifyError("boom")

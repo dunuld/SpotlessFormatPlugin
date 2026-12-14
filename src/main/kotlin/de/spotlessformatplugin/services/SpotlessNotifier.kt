@@ -29,12 +29,18 @@ class SpotlessNotifier(private val project: Project) {
     /** Shown only when success notifications are enabled (off by default to avoid a balloon on every save). */
     fun notifySuccess(content: String) {
         LOG.debug(content)
+        // Quiet runs (e.g. the commit check) only compare results: they must not change the status or the deduplication.
+        if (QUIET.get()) return
         status().reportSuccess()
         if (!settings().showSuccessNotifications) return
         notify(SpotlessBundle.message("notification.title.success"), content, NotificationType.INFORMATION)
     }
 
     private fun notifyProblem(title: String, content: String, type: NotificationType) {
+        if (QUIET.get()) {
+            LOG.info("$title: $content")
+            return
+        }
         val shouldShow = status().reportProblem(SpotlessStatus.Problem(title, content, type))
         if (!shouldShow) {
             LOG.debug("$title (already shown): $content")
@@ -60,5 +66,20 @@ class SpotlessNotifier(private val project: Project) {
     companion object {
         const val GROUP_ID = "Spotless Formatter"
         private val LOG = logger<SpotlessNotifier>()
+        private val QUIET: ThreadLocal<Boolean> = ThreadLocal.withInitial { false }
+
+        /**
+         * Runs [action] without showing notifications on the current thread; messages are still logged. Used by
+         * checks that run the formatters only to compare the result (e.g. the commit check).
+         */
+        fun <T> quietly(action: () -> T): T {
+            val previous = QUIET.get()
+            QUIET.set(true)
+            try {
+                return action()
+            } finally {
+                QUIET.set(previous)
+            }
+        }
     }
 }

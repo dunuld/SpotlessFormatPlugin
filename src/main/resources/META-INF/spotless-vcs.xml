@@ -1,0 +1,6 @@
+<!-- Loaded when the VCS integration is available. -->
+<idea-plugin>
+    <extensions defaultExtensionNs="com.intellij">
+        <checkinHandlerFactory implementation="de.spotlessformatplugin.checkin.SpotlessCheckinHandlerFactory"/>
+    </extensions>
+</idea-plugin>
