@@ -34,6 +34,7 @@ class SpotlessNotifier(private val project: Project) {
     }
 
     private fun notify(title: String, content: String, type: NotificationType) {
+        if (QUIET.get()) return
         NotificationGroupManager.getInstance()
             .getNotificationGroup(GROUP_ID)
             .createNotification(title, content, type)
@@ -46,5 +47,20 @@ class SpotlessNotifier(private val project: Project) {
     companion object {
         const val GROUP_ID = "Spotless Formatter"
         private val LOG = logger<SpotlessNotifier>()
+        private val QUIET: ThreadLocal<Boolean> = ThreadLocal.withInitial { false }
+
+        /**
+         * Runs [action] without showing notifications on the current thread; messages are still logged. Used by
+         * checks that run the formatters only to compare the result (e.g. the commit check).
+         */
+        fun <T> quietly(action: () -> T): T {
+            val previous = QUIET.get()
+            QUIET.set(true)
+            try {
+                return action()
+            } finally {
+                QUIET.set(previous)
+            }
+        }
     }
 }

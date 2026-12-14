@@ -46,6 +46,9 @@ class SpotlessFormatSettings : PersistentStateComponent<SpotlessFormatSettings.S
         var gjfFixImports: Boolean = true
         var executeOnSave: Boolean = false
         var overrideReformatAction: Boolean = false
+
+        /** Commit check: report changed files that are not formatted (toggled in the commit dialog). */
+        var checkFormattingBeforeCommit: Boolean = false
         var supportedExtensions: String = DEFAULT_SUPPORTED_EXTENSIONS
 
         @get:Transient

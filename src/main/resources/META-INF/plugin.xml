@@ -15,13 +15,15 @@
             <li><b>Generic Spotless steps</b>: trailing whitespace, final newline and optional import order</li>
         </ul>
         Formatting can run as an <i>Action on Save</i> and can optionally replace the <i>Reformat Code</i> action
-        for configured file extensions. The Spotless configuration can be read from <code>pom.xml</code> /
+        for configured file extensions. A commit check reports committed files that are not formatted, like
+        <code>spotlessCheck</code>. The Spotless configuration can be read from <code>pom.xml</code> /
         <code>build.gradle(.kts)</code>, and the plugin settings can be exported to the build file
-        (<i>Tools | Export Spotless Configuration to Build File</i>) so that CI enforces them with <code>spotlessCheck</code>.
+        (<i>Tools | Export Spotless Configuration to Build File</i>) so that CI enforces them.
         ]]></description>
 
     <depends>com.intellij.modules.platform</depends>
     <depends>com.intellij.modules.java</depends>
+    <depends optional="true" config-file="spotless-vcs.xml">com.intellij.modules.vcs</depends>
 
     <resource-bundle>messages.SpotlessBundle</resource-bundle>
 
