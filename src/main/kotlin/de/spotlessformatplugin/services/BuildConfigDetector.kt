@@ -71,6 +71,9 @@ object BuildConfigDetector {
     /** Java formatter steps of Spotless that the plugin cannot run. */
     private val UNSUPPORTED_FORMATTERS = listOf("palantirJavaFormat", "prettier", "cleanthat", "greclipse")
 
+    /** Generic steps that the plugin always applies to Java files. */
+    private val GENERIC_STEPS = listOf("trimTrailingWhitespace", "endWithNewline")
+
     /**
      * Searches upwards from [startDir] for a build file with a Spotless Java configuration, but never above
      * [boundary] (normally the project root). Without a boundary only [startDir] is checked. Build files without a
@@ -161,6 +164,8 @@ object BuildConfigDetector {
                     if (importOrderFile == null) importOrder = parseOrder(childText(step, "order"))
                 }
                 "removeUnusedImports" -> removeUnusedImports = true
+                // Applied by the plugin anyway (whitespace steps of the Eclipse formatter and the generic mode).
+                in GENERIC_STEPS -> {}
                 in UNSUPPORTED_FORMATTERS -> return unsupported("the Java formatter <$name> is not supported")
                 else -> ignored += name
             }

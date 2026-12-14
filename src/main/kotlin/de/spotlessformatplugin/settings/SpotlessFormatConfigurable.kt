@@ -16,6 +16,7 @@ import com.intellij.ui.layout.ComponentPredicate
 import com.intellij.ui.layout.or
 import com.intellij.ui.layout.selected
 import de.spotlessformatplugin.SpotlessBundle.message
+import de.spotlessformatplugin.actions.ExportBuildConfigDialog
 import de.spotlessformatplugin.services.BuildConfigDetection
 import de.spotlessformatplugin.services.BuildConfigDetector
 import de.spotlessformatplugin.services.SpotlessPaths
@@ -95,6 +96,10 @@ class SpotlessFormatConfigurable(private val project: Project) : SearchableConfi
             row(message("settings.build.config.detected.label")) {
                 buildConfigurationLabel = label("").component
             }.visibleIf(useBuildConfigurationCheckBox!!.selected)
+            row {
+                button(message("settings.export.button")) { openExportDialog() }
+                    .comment(message("settings.export.comment"))
+            }
 
             row(message("settings.mode.label")) {
                 configurationModeComboBox = comboBox(SpotlessFormatSettings.ConfigurationMode.entries)
@@ -309,8 +314,24 @@ class SpotlessFormatConfigurable(private val project: Project) : SearchableConfi
                 showSuccessNotificationsCheckBox?.isSelected != state.showSuccessNotifications
     }
 
+    /** Exports the settings currently shown (applied or not) to a build file. */
+    private fun openExportDialog() {
+        val state = settings.state.copy().also { copyUiTo(it) }
+        ExportBuildConfigDialog(
+            project,
+            state,
+            enableBuildConfiguration = { useBuildConfigurationCheckBox?.isSelected = true },
+            afterInsert = { updateBuildConfigurationLabel() },
+            openEditor = false
+        ).show()
+    }
+
     override fun apply() {
-        val state = settings.state
+        copyUiTo(settings.state)
+        pendingExecuteOnSave = null
+    }
+
+    private fun copyUiTo(state: SpotlessFormatSettings.State) {
         val defaults = SpotlessFormatSettings.State()
         state.configurationMode = configurationModeComboBox?.selectedItem as? SpotlessFormatSettings.ConfigurationMode ?: defaults.configurationMode
         state.formatterType = formatterTypeComboBox?.selectedItem as? SpotlessFormatSettings.FormatterType ?: defaults.formatterType
@@ -325,7 +346,6 @@ class SpotlessFormatConfigurable(private val project: Project) : SearchableConfi
         state.useBuildConfiguration = useBuildConfigurationCheckBox?.isSelected ?: defaults.useBuildConfiguration
         state.enableNotifications = enableNotificationsCheckBox?.isSelected ?: defaults.enableNotifications
         state.showSuccessNotifications = showSuccessNotificationsCheckBox?.isSelected ?: defaults.showSuccessNotifications
-        pendingExecuteOnSave = null
     }
 
     override fun reset() {
