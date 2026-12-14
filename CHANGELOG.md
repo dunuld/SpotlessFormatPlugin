@@ -6,6 +6,7 @@
 
 ### Added
 
+- Commit check *Check Spotless formatting* (like `spotlessCheck`): reports committed files that are not formatted according to the Spotless settings, without modifying them, and offers to format them.
 - New option "Only format lines changed in VCS" (off by default) for *Actions on Save*: only the lines changed compared to the VCS base revision are formatted (Eclipse JDT regions, google-java-format character ranges, trailing whitespace on changed lines). Import ordering stays whole-file. Files that are not under VCS are formatted completely, unchanged files are skipped.
 
 ### Changed
