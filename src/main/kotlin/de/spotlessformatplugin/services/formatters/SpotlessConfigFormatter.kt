@@ -25,9 +25,11 @@ class SpotlessConfigFormatter(private val notifier: SpotlessNotifier) : AutoClos
 
     /**
      * @param importOrderPath resolved path of the import order file, or `null`/blank if none is configured.
+     * @param changedLines if not `null`, trailing whitespace is only trimmed on these lines and the final newline is
+     * only fixed if the end of the file changed. The import order is always applied to the whole file.
      * @return the formatted text or `null` if formatting failed.
      */
-    fun format(virtualFile: VirtualFile, text: String, importOrderPath: String?): String? {
+    fun format(virtualFile: VirtualFile, text: String, importOrderPath: String?, changedLines: List<LineRange>? = null): String? {
         return try {
             val importOrderFile = importOrderPath?.takeIf { it.isNotBlank() }?.let(::File)
             val importOrder = if (importOrderFile != null && virtualFile.extension.equals("java", ignoreCase = true) && importOrderFile.isFile) {
@@ -39,6 +41,23 @@ class SpotlessConfigFormatter(private val notifier: SpotlessNotifier) : AutoClos
                 }
             } else {
                 null
+            }
+
+            if (changedLines != null) {
+                // Formatting only changed lines is not cached: the whitespace steps are limited to the changed lines and
+                // only the import order is applied to the whole file.
+                val file = File(virtualFile.path)
+                val importOrderStep = importOrder?.let { ImportOrderStep.forJava().createFrom(File(it.path)) }
+                val wholeFileSteps: List<(String) -> String> = listOfNotNull(importOrderStep?.let { step ->
+                    { source: String -> step.format(source, file) ?: source }
+                })
+                val formatted = try {
+                    ChangedLines.format(text, changedLines, wholeFileSteps = wholeFileSteps)
+                } finally {
+                    importOrderStep?.close()
+                }
+                notifier.notifySuccess(SpotlessBundle.message("notification.success.generic", virtualFile.name))
+                return formatted
             }
 
             val formatted = cache.use(CacheKey(importOrder), { createFormatter(importOrder) }) { it.compute(text, File(virtualFile.path)) }

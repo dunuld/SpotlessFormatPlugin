@@ -1,11 +1,14 @@
 package de.spotlessformatplugin.services
 
+import com.intellij.codeInsight.actions.VcsFacade
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.command.WriteCommandAction
+import com.intellij.openapi.util.TextRange
 import com.intellij.testFramework.LightVirtualFile
 import com.intellij.testFramework.PlatformTestUtil
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
 import kotlinx.coroutines.runBlocking
+import de.spotlessformatplugin.services.formatters.LineRange
 import de.spotlessformatplugin.settings.SpotlessFormatSettings
 import java.io.File
 
@@ -204,6 +207,57 @@ class SpotlessRunnerTest : BasePlatformTestCase() {
         assertTrue(PlatformTestUtil.waitForFuture(future, 60_000))
 
         assertEquals("public class Test {\n    int a;\n}\n", myFixture.editor.document.text)
+    }
+
+    fun testChangedLinesFromSnapshotLimitFormatting() {
+        configureEclipse()
+        val psiFile = myFixture.configureByText("Test.java", "public class Test {\n    int a;\nint  b;   \n    int  c;   \n}")
+
+        val snapshot = spotlessRunner.createSnapshot(psiFile.virtualFile)!!
+        val limited = SpotlessRunner.Snapshot(
+            file = snapshot.file,
+            document = snapshot.document,
+            text = snapshot.text,
+            modificationStamp = snapshot.modificationStamp,
+            settings = snapshot.settings,
+            configPath = snapshot.configPath,
+            javaRelease = snapshot.javaRelease,
+            changedLines = listOf(LineRange(2, 3))
+        )
+
+        assertEquals("public class Test {\n    int a;\n    int b;\n    int  c;   \n}", spotlessRunner.computeFormattedText(limited))
+    }
+
+    fun testOnlyChangedLinesFormatsWholeFileWhenNotUnderVcs() {
+        val psiFile = myFixture.configureByText("Test.java", "class Test {}   ")
+
+        val snapshot = ApplicationManager.getApplication().runReadAction<SpotlessRunner.Snapshot?> {
+            spotlessRunner.createSnapshot(psiFile.virtualFile, onlyChangedLines = true)
+        }!!
+
+        assertNull(snapshot.changedLines)
+    }
+
+    fun testOnlyChangedLinesUsesVcsBaseRevision() {
+        val psiFile = myFixture.configureByText("Test.java", "class Test {\n  int a;\n  int b;\n}\n")
+        psiFile.putUserData(VcsFacade.TEST_REVISION_CONTENT, "class Test {\n  int a;\n}\n")
+
+        val changedLines = ApplicationManager.getApplication().runReadAction<List<LineRange>?> {
+            VcsChangedLines.compute(project, psiFile.virtualFile, myFixture.editor.document)
+        }
+
+        // Only the platform's VCS implementation evaluates the test revision; without it the whole file is formatted.
+        if (VcsFacade.getInstance().javaClass == VcsFacade::class.java) {
+            assertNull(changedLines)
+        } else {
+            assertEquals(listOf(LineRange(2, 3)), changedLines)
+        }
+    }
+
+    fun testTextRangesAreConvertedToLineRanges() {
+        val document = myFixture.configureByText("Test.java", "a\nbb\nccc\nd").let { myFixture.editor.document }
+        val ranges = VcsChangedLines.toLineRanges(document, listOf(TextRange(2, 4), TextRange(5, 11), TextRange(0, 0)))
+        assertEquals(listOf(LineRange(1, 2), LineRange(2, 4), LineRange(0, 1)), ranges)
     }
 
     fun testOnlySupportedProjectFilesAreEligibleForSave() {

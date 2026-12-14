@@ -240,6 +240,81 @@ class EclipseFormatterTest : BasePlatformTestCase() {
         assertTrue(psiFile.text.contains("public class Test"))
     }
 
+    fun testFormatOnlyChangedLines() {
+        val formatterFile = File(tempDir, "formatter.xml")
+        formatterFile.writeText(
+            """
+            <?xml version="1.0" encoding="UTF-8"?>
+            <profiles version="13">
+                <profile kind="CodeFormatterProfile" name="TestProfile" version="13">
+                    <setting id="org.eclipse.jdt.core.formatter.tabulation.char" value="space"/>
+                    <setting id="org.eclipse.jdt.core.formatter.tabulation.size" value="4"/>
+                    <setting id="org.eclipse.jdt.core.formatter.indentation.size" value="4"/>
+                </profile>
+            </profiles>
+            """.trimIndent()
+        )
+        val settings = SpotlessFormatSettings.State()
+        settings.formatterXmlPath = formatterFile.absolutePath
+
+        val lines = listOf(
+            "public class Test {",
+            "public void a() {   ",
+            "int i  =  0;",
+            "}",
+            "public void b() {",
+            "int j  =  1;   ",
+            "}",
+            "}",
+            ""
+        )
+        val before = lines.joinToString("\n")
+        val psiFile = myFixture.configureByText("Test.java", before)
+
+        val result = eclipseFormatter.format(psiFile.virtualFile, before, settings, changedLines = listOf(LineRange(5, 6)))!!
+
+        // Eclipse indents the changed line relative to the (unformatted) surrounding code.
+        val expected = lines.toMutableList().also { it[5] = "    int j = 1;" }.joinToString("\n")
+        assertEquals(expected, result)
+    }
+
+    fun testFormatOnlyChangedLinesWithBuildConfiguration() {
+        // Settings read from the build file: Eclipse defaults (eclipse() without a file) and an inline import order.
+        val settings = SpotlessFormatSettings.State()
+        settings.fromBuildConfiguration = true
+        settings.inlineImportOrder = listOf("java", "com")
+        val lines = listOf(
+            "import com.example.Foo;",
+            "import java.util.List;",
+            "",
+            "class Build {",
+            "void run() {",
+            "int j  =  1;",
+            "}",
+            "}",
+            ""
+        )
+        val before = lines.joinToString("\n")
+        val psiFile = myFixture.configureByText("Build.java", before)
+
+        val result = eclipseFormatter.format(psiFile.virtualFile, before, settings, changedLines = listOf(LineRange(5, 6)))!!
+
+        // The import order applies to the whole file, the Eclipse defaults format the changed line.
+        assertTrue(result, result.startsWith("import java.util.List;\n\nimport com.example.Foo;\n"))
+        assertTrue(result, result.lines().any { it.trim() == "int j = 1;" })
+        assertTrue(result, result.contains("\nvoid run() {\n"))
+    }
+
+    fun testFormatOnlyChangedLinesOfNonJavaFile() {
+        val settings = SpotlessFormatSettings.State()
+        val before = "<a>  \n<b/>  \n</a>"
+        val psiFile = myFixture.configureByText("test.xml", before)
+
+        val result = eclipseFormatter.format(psiFile.virtualFile, before, settings, changedLines = listOf(LineRange(1, 2)))
+
+        assertEquals("<a>  \n<b/>\n</a>", result)
+    }
+
     fun testGetProfileNames() {
         val xmlFile = File(tempDir, "multi_profiles.xml")
         xmlFile.writeText(

@@ -39,6 +39,30 @@ class GoogleJavaFormatFormatterTest : BasePlatformTestCase() {
         assertTrue(untouched.contains("import java.util.Map;"))
     }
 
+    fun testFormatOnlyChangedLines() {
+        val lines = listOf(
+            "class Test {",
+            "void a() {",
+            "int i  =  0;",
+            "}",
+            "",
+            "void b() {",
+            "int j  =  1;",
+            "}",
+            "}",
+            ""
+        )
+        val before = lines.joinToString("\n")
+        val file = myFixture.configureByText("Partial.java", before).virtualFile
+
+        val result = formatter.format(file, before, SpotlessFormatSettings.State(), changedLines = listOf(LineRange(6, 7)))!!
+
+        val resultLines = result.lines()
+        assertTrue(result, resultLines.contains("    int j = 1;"))
+        // google-java-format may re-indent surrounding lines, but does not reformat their content.
+        assertEquals(result, "int i  =  0;", resultLines[2].trim())
+    }
+
     fun testFormatNonJavaFileSkipped() {
         val before = "const a = 1;"
         val file = myFixture.configureByText("test.js", before).virtualFile

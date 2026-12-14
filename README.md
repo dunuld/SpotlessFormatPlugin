@@ -77,6 +77,7 @@ Open **Settings** (`Cmd+,` / `Ctrl+Alt+S`) > **Spotless Formatter** (or search f
 ```
 Spotless Formatter Settings
 ├── [x] Execute Spotless on save for changed files
+│   └── [ ] Only format lines changed in VCS
 ├── [ ] Use Spotless when running IntelliJ's reformat code action
 ├── [ ] Use Spotless configuration from build file (pom.xml / build.gradle)
 │   └── Detected: Eclipse from pom.xml, Formatter XML: config/eclipse.xml, ...
@@ -109,6 +110,13 @@ All paths can be absolute, relative to the project root, or use `$PROJECT_DIR$`.
 ### 1. General Controls
 - **Execute Spotless on save for changed files**: When enabled, project files matching the supported extensions are formatted when you save them explicitly (for example with `Cmd+S` / `Ctrl+S`).
   > 💡 **Actions on Save**: You can also toggle this option directly under **Settings > Tools > Actions on Save > "Format changed files with Spotless"**.
+- **Only format lines changed in VCS** (off by default): On save, only the lines that differ from the VCS base revision (the lines marked in the gutter) are formatted, so unrelated code in legacy files stays untouched.
+  - **Eclipse**: the Eclipse JDT formatter only formats the regions of the changed lines. Their indentation follows the surrounding (unchanged) code; trailing whitespace directly before a changed line is removed as well.
+  - **Google / Palantir Java Format**: the formatter only formats the character ranges of the changed lines (it may still re-indent surrounding lines of the enclosing block).
+  - **Generic steps**: trailing whitespace is only trimmed on changed lines; the final newline is only fixed if the end of the file changed.
+  - Import ordering (import order file) and removing unused imports / sorting imports (Google / Palantir Java Format) always apply to the **whole file**, because the import block cannot be sorted partially.
+  - Files that are not under VCS, unversioned or ignored are formatted completely. Versioned files without changes (or with only deleted lines) are not formatted.
+  - The changed lines come from IntelliJ's line status tracker (files open in an editor) or the VCS base revision. The option only affects *Actions on Save*, not Reformat Code or the commit check.
 - **Use Spotless when running IntelliJ's reformat code action**: When enabled, **Reformat Code** (`Cmd+Alt+L` on macOS / `Ctrl+Alt+L` on Windows/Linux, also on directories) formats whole files with a supported extension with Spotless instead of the standard IDE formatter. Formatting runs in the background with a progress indicator. Reformatting a selection, files with other extensions and automatic formatting (for example after refactorings) still use the IDE formatter. *Optimize Imports* is not affected.
 - **Supported Extensions**: Comma-separated list of file extensions to format (e.g., `java,xml,kt`).
 - **Show error notifications**: Balloon notifications for configuration problems and formatting errors (on by default). An identical problem is shown only once until a file was formatted successfully, the settings changed or 10 minutes passed, so a broken configuration does not produce a balloon on every save. The current status is always visible in the status bar widget.

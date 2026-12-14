@@ -28,6 +28,7 @@ class SpotlessActionOnSave : ActionsOnSaveFileDocumentManagerListener.DocumentUp
         val file = readAction {
             FileDocumentManager.getInstance().getFile(document)?.takeIf { runner.isEligibleForSave(it) }
         } ?: return
-        runner.formatInBackground(file)
+        val onlyChangedLines = SpotlessFormatSettings.getInstance(project).state.formatOnlyChangedLines
+        runner.formatInBackground(file, onlyChangedLines)
     }
 }

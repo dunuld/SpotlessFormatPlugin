@@ -17,6 +17,8 @@ import org.eclipse.jdt.core.ToolFactory
 import org.eclipse.jdt.core.formatter.CodeFormatter
 import org.eclipse.jdt.core.formatter.DefaultCodeFormatterConstants
 import org.eclipse.jface.text.Document
+import org.eclipse.jface.text.IRegion
+import org.eclipse.jface.text.Region
 import org.w3c.dom.Element
 import java.io.File
 import java.util.Properties
@@ -41,17 +43,25 @@ class EclipseFormatter(
     /**
      * @param javaRelease Java feature release of the file's module (e.g. 21); used as source level for parsing when
      * the formatter configuration does not define one.
+     * @param changedLines if not `null`, only these lines are formatted (see [formatChangedLines]).
      * @return the formatted text or `null` if formatting failed (the user has been notified).
      */
     fun format(
         virtualFile: VirtualFile,
         text: String,
         settings: SpotlessFormatSettings.State,
-        javaRelease: Int? = null
+        javaRelease: Int? = null,
+        changedLines: List<LineRange>? = null
     ): String? {
         val isJava = virtualFile.extension.equals("java", ignoreCase = true)
 
         return try {
+            if (changedLines != null) {
+                val formatted = formatChangedLines(virtualFile, text, settings, javaRelease, changedLines, isJava)
+                notifier.notifySuccess(SpotlessBundle.message("notification.success.eclipse", virtualFile.name))
+                return formatted
+            }
+
             val xmlFile = if (isJava) FileStamp.of(SpotlessPaths.resolve(project, settings.formatterXmlPath)) else null
             val importOrderFile = if (isJava) FileStamp.of(SpotlessPaths.resolve(project, settings.importOrderPath)) else null
             // Spotless `eclipse()` without a configuration file (read from the build file) uses the Eclipse defaults.
@@ -77,6 +87,51 @@ class EclipseFormatter(
         } catch (e: Exception) {
             notifier.notifyError(SpotlessBundle.message("notification.formatting.failed", virtualFile.name, e.message ?: e.javaClass.simpleName))
             null
+        }
+    }
+
+    /**
+     * Formats only [changedLines]: Eclipse JDT gets the regions of the changed lines, trailing whitespace is only
+     * trimmed on changed lines and the final newline is only fixed if the end of the file changed. The import order
+     * step always works on the whole file, because imports form one block that cannot be sorted partially.
+     */
+    private fun formatChangedLines(
+        virtualFile: VirtualFile,
+        text: String,
+        settings: SpotlessFormatSettings.State,
+        javaRelease: Int?,
+        changedLines: List<LineRange>,
+        isJava: Boolean
+    ): String {
+        if (!isJava) return ChangedLines.format(text, changedLines)
+
+        // Same steps as createFormatter(), including the settings read from the build file.
+        val xmlFile = SpotlessPaths.resolve(project, settings.formatterXmlPath)
+        val jdtStep = when {
+            xmlFile != null && xmlFile.isFile -> EclipseJdtStep(parseEclipseSettings(xmlFile, settings.formatterProfile), javaRelease)
+            // Spotless `eclipse()` without a configuration file (read from the build file) uses the Eclipse defaults.
+            settings.fromBuildConfiguration -> EclipseJdtStep(emptyMap(), javaRelease)
+            else -> null
+        }
+        val importOrderFile = SpotlessPaths.resolve(project, settings.importOrderPath)
+        val inlineImportOrder = settings.inlineImportOrder
+        val importOrderStep = when {
+            importOrderFile != null && importOrderFile.isFile -> ImportOrderStep.forJava().createFrom(importOrderFile)
+            inlineImportOrder != null -> ImportOrderStep.forJava().createFrom(*inlineImportOrder.toTypedArray())
+            else -> null
+        }
+
+        val file = File(virtualFile.path)
+        val formatRegions: ((String, List<IntRange>) -> String)? = jdtStep?.let { step ->
+            { source: String, regions: List<IntRange> -> step.formatRegions(source, regions) }
+        }
+        val wholeFileSteps: List<(String) -> String> = listOfNotNull(importOrderStep?.let { step ->
+            { source: String -> step.format(source, file) ?: source }
+        })
+        try {
+            return ChangedLines.format(text, changedLines, formatRegions, wholeFileSteps)
+        } finally {
+            importOrderStep?.close()
         }
     }
 
@@ -139,16 +194,28 @@ class EclipseFormatter(
 
         override fun getName(): String = "eclipse jdt formatter"
 
-        override fun format(rawUnix: String, file: File): String {
+        override fun format(rawUnix: String, file: File): String = formatRegions(rawUnix, null)
+
+        /** Formats the whole text, or only the given character regions (sorted, non-overlapping). */
+        fun formatRegions(rawUnix: String, regions: List<IntRange>?): String {
             val codeFormatter = ToolFactory.createCodeFormatter(HashMap(formatterOptions))
-            val textEdit = codeFormatter.format(
-                CodeFormatter.K_COMPILATION_UNIT or CodeFormatter.F_INCLUDE_COMMENTS,
-                rawUnix,
-                0,
-                rawUnix.length,
-                0,
-                "\n"
-            ) ?: throw EclipseFormatException(formatterOptions[JavaCore.COMPILER_SOURCE] ?: sourceLevel)
+            val kind = CodeFormatter.K_COMPILATION_UNIT or CodeFormatter.F_INCLUDE_COMMENTS
+            val textEdit = if (regions == null) {
+                codeFormatter.format(kind, rawUnix, 0, rawUnix.length, 0, "\n")
+            } else {
+                // Eclipse only applies whitespace edits that lie completely inside a region, and the indentation of
+                // a line belongs to the whitespace after the previous token. So each region starts before the
+                // preceding line break and its trailing spaces (which are removed as well).
+                val eclipseRegions = regions.map {
+                    var start = it.first
+                    if (start > 0 && rawUnix[start - 1] == '\n') {
+                        start--
+                        while (start > 0 && (rawUnix[start - 1] == ' ' || rawUnix[start - 1] == '\t')) start--
+                    }
+                    Region(start, it.last + 1 - start)
+                }.toTypedArray<IRegion>()
+                codeFormatter.format(kind, rawUnix, eclipseRegions, 0, "\n")
+            } ?: throw EclipseFormatException(formatterOptions[JavaCore.COMPILER_SOURCE] ?: sourceLevel)
 
             val document = Document(rawUnix)
             textEdit.apply(document)

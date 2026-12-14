@@ -56,6 +56,12 @@ class SpotlessFormatSettings : PersistentStateComponent<SpotlessFormatSettings.S
          */
         var licenseHeaderPath: String = ""
         var executeOnSave: Boolean = false
+
+        /**
+         * On save, only format the lines changed compared to the VCS base revision. Files that are not under VCS are
+         * formatted completely.
+         */
+        var formatOnlyChangedLines: Boolean = false
         var overrideReformatAction: Boolean = false
 
         /** Commit check: report changed files that are not formatted (toggled in the commit dialog). */
