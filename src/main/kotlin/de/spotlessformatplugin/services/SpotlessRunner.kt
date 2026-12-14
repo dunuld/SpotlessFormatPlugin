@@ -1,5 +1,6 @@
 package de.spotlessformatplugin.services
 
+import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.EDT
 import com.intellij.openapi.application.readAction
@@ -37,7 +38,7 @@ import kotlinx.coroutines.withContext
  *    meantime, so nothing the user typed while formatting is lost.
  */
 @Service(Service.Level.PROJECT)
-class SpotlessRunner(private val project: Project, private val coroutineScope: CoroutineScope) {
+class SpotlessRunner(private val project: Project, private val coroutineScope: CoroutineScope) : Disposable {
 
     private val notifier = SpotlessNotifier(project)
     private val configResolver = SpotlessConfigResolver()
@@ -45,6 +46,12 @@ class SpotlessRunner(private val project: Project, private val coroutineScope: C
     private val eclipseFormatter = EclipseFormatter(project, notifier)
     private val googleJavaFormatFormatter = GoogleJavaFormatFormatter(notifier)
     private val spotlessConfigFormatter = SpotlessConfigFormatter(notifier)
+
+    /** Releases the cached formatter instances when the project is closed. */
+    override fun dispose() {
+        eclipseFormatter.close()
+        spotlessConfigFormatter.close()
+    }
 
     /** Immutable view of a document plus everything needed to format it off the EDT. */
     class Snapshot(

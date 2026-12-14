@@ -64,4 +64,24 @@ class SpotlessConfigFormatterTest : BasePlatformTestCase() {
         val expected = "import java.util.List;\n\nimport org.junit.Test;\n\nclass Test {  \n    List<String> list;\n}"
         assertEquals(expected, result)
     }
+
+    fun testReusesFormatterAndRebuildsItWhenImportOrderFileChanges() {
+        val importOrderFile = File(tempDir, "custom.importorder")
+        importOrderFile.writeText("0=java\n1=org\n")
+        assertTrue(importOrderFile.setLastModified(1_000_000L))
+
+        val before = "import org.junit.Test;\nimport java.util.List;\n\nclass Test {}"
+        val file = myFixture.configureByText("Test.java", before).virtualFile
+        val javaFirst = "import java.util.List;\n\nimport org.junit.Test;\n\nclass Test {}\n"
+
+        assertEquals(javaFirst, formatter.format(file, before, importOrderFile.absolutePath))
+        assertEquals(javaFirst, formatter.format(file, before, importOrderFile.absolutePath))
+        assertEquals(1, formatter.formatterCreations)
+
+        importOrderFile.writeText("0=org\n1=java\n")
+        assertTrue(importOrderFile.setLastModified(2_000_000L))
+
+        assertEquals("import org.junit.Test;\n\nimport java.util.List;\n\nclass Test {}\n", formatter.format(file, before, importOrderFile.absolutePath))
+        assertEquals(2, formatter.formatterCreations)
+    }
 }

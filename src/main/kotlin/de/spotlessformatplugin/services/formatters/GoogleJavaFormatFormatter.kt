@@ -14,6 +14,12 @@ import de.spotlessformatplugin.settings.SpotlessFormatSettings
 class GoogleJavaFormatFormatter(private val notifier: SpotlessNotifier) {
 
     /**
+     * google-java-format's formatter is immutable and thread-safe, so one instance is reused. It is created lazily
+     * after [JdkCompilerAccess.ensureAccess] succeeded (a failed creation is retried on the next call).
+     */
+    private val formatter by lazy { Formatter() }
+
+    /**
      * @param changedLines if not `null`, only these lines are formatted (google-java-format with character ranges).
      * Removing unused imports and sorting imports still works on the whole file.
      * @return the formatted text or `null` if the file was skipped or formatting failed.
@@ -39,7 +45,6 @@ class GoogleJavaFormatFormatter(private val notifier: SpotlessNotifier) {
         }
 
         return try {
-            val formatter = Formatter()
             val formatted = when {
                 changedLines != null -> formatChangedLines(formatter, text, changedLines, settings.gjfFixImports)
                 settings.gjfFixImports -> formatter.formatSourceAndFixImports(text)
