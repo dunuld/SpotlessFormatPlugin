@@ -7,6 +7,7 @@ import com.intellij.openapi.project.Project
 import com.intellij.openapi.ui.ComboBox
 import com.intellij.openapi.ui.TextFieldWithBrowseButton
 import com.intellij.openapi.ui.ValidationInfo
+import com.intellij.openapi.util.text.StringUtil
 import com.intellij.ui.DocumentAdapter
 import com.intellij.ui.dsl.builder.COLUMNS_LARGE
 import com.intellij.ui.dsl.builder.Cell
@@ -15,15 +16,20 @@ import com.intellij.ui.layout.ComponentPredicate
 import com.intellij.ui.layout.or
 import com.intellij.ui.layout.selected
 import de.spotlessformatplugin.SpotlessBundle.message
+import de.spotlessformatplugin.actions.ExportBuildConfigDialog
+import de.spotlessformatplugin.services.BuildConfigDetection
+import de.spotlessformatplugin.services.BuildConfigDetector
 import de.spotlessformatplugin.services.SpotlessPaths
 import de.spotlessformatplugin.services.SpotlessStatus
 import de.spotlessformatplugin.services.formatters.EclipseFormatter
 import de.spotlessformatplugin.services.formatters.GoogleJavaFormatFormatter
 import de.spotlessformatplugin.services.formatters.PalantirJavaFormatFormatter
 import de.spotlessformatplugin.statusbar.SpotlessStatusBarWidgetFactory
+import java.io.File
 import javax.swing.DefaultComboBoxModel
 import javax.swing.JCheckBox
 import javax.swing.JComponent
+import javax.swing.JLabel
 import javax.swing.JTextField
 import javax.swing.event.DocumentEvent
 
@@ -47,6 +53,8 @@ class SpotlessFormatConfigurable(private val project: Project) : SearchableConfi
     private var supportedExtensionsField: JTextField? = null
     private var executeOnSaveCheckBox: JCheckBox? = null
     private var overrideReformatCheckBox: JCheckBox? = null
+    private var useBuildConfigurationCheckBox: JCheckBox? = null
+    private var buildConfigurationLabel: JLabel? = null
     private var enableNotificationsCheckBox: JCheckBox? = null
     private var showSuccessNotificationsCheckBox: JCheckBox? = null
 
@@ -85,6 +93,20 @@ class SpotlessFormatConfigurable(private val project: Project) : SearchableConfi
             // The formatter settings are needed as soon as Spotless is used in any way.
             val spotlessUsed: ComponentPredicate =
                 executeOnSaveCheckBox!!.selected.or(overrideReformatCheckBox!!.selected)
+
+            row {
+                useBuildConfigurationCheckBox = checkBox(message("settings.build.config"))
+                    .comment(message("settings.build.config.comment"))
+                    .enabledIf(spotlessUsed)
+                    .component
+            }
+            row(message("settings.build.config.detected.label")) {
+                buildConfigurationLabel = label("").component
+            }.visibleIf(useBuildConfigurationCheckBox!!.selected)
+            row {
+                button(message("settings.export.button")) { openExportDialog() }
+                    .comment(message("settings.export.comment"))
+            }
 
             row(message("settings.mode.label")) {
                 configurationModeComboBox = comboBox(SpotlessFormatSettings.ConfigurationMode.entries)
@@ -235,6 +257,49 @@ class SpotlessFormatConfigurable(private val project: Project) : SearchableConfi
         }
     }
 
+    /** Shows the Spotless configuration detected in the build file of the project root. */
+    private fun updateBuildConfigurationLabel() {
+        val label = buildConfigurationLabel ?: return
+        val basePath = project.basePath
+        val detection = if (basePath == null) {
+            BuildConfigDetection.NotFound
+        } else {
+            BuildConfigDetector.detect(File(basePath), File(basePath))
+        }
+        label.text = "<html>" + describe(detection, basePath) + "</html>"
+    }
+
+    private fun describe(detection: BuildConfigDetection, basePath: String?): String {
+        fun path(file: File): String = StringUtil.escapeXmlEntities(
+            basePath?.let { base -> file.relativeToOrNull(File(base))?.path?.takeIf { it.isNotEmpty() } } ?: file.path
+        )
+        return when (detection) {
+            BuildConfigDetection.NotFound -> message("settings.build.config.not.detected")
+            is BuildConfigDetection.Unsupported -> message(
+                "settings.build.config.unsupported", path(detection.buildFile), StringUtil.escapeXmlEntities(detection.reason)
+            )
+            is BuildConfigDetection.Detected -> {
+                val config = detection.config
+                val lines = mutableListOf(message("settings.build.config.detected", config.formatter.toString(), path(config.buildFile)))
+                if (config.formatter == SpotlessFormatSettings.FormatterType.ECLIPSE) {
+                    lines += message(
+                        "settings.build.config.eclipse.file",
+                        config.eclipseConfigFile?.let(::path) ?: message("settings.build.config.eclipse.defaults")
+                    )
+                }
+                config.importOrderFile?.let { lines += message("settings.build.config.import.order.file", path(it)) }
+                config.importOrder?.let {
+                    lines += message("settings.build.config.import.order", StringUtil.escapeXmlEntities(it.joinToString(", ")))
+                }
+                if (config.removeUnusedImports) lines += message("settings.build.config.remove.unused.imports")
+                if (config.ignoredSteps.isNotEmpty()) {
+                    lines += message("settings.build.config.ignored", config.ignoredSteps.joinToString(", "))
+                }
+                lines.joinToString("<br>")
+            }
+        }
+    }
+
     private fun createConfigurationModePredicate(mode: SpotlessFormatSettings.ConfigurationMode): ComponentPredicate {
         return object : ComponentPredicate() {
             override fun invoke(): Boolean = configurationModeComboBox?.selectedItem == mode
@@ -273,12 +338,32 @@ class SpotlessFormatConfigurable(private val project: Project) : SearchableConfi
                 supportedExtensionsField?.text != state.supportedExtensions ||
                 currentExecuteOnSave != state.executeOnSave ||
                 overrideReformatCheckBox?.isSelected != state.overrideReformatAction ||
+                useBuildConfigurationCheckBox?.isSelected != state.useBuildConfiguration ||
                 enableNotificationsCheckBox?.isSelected != state.enableNotifications ||
                 showSuccessNotificationsCheckBox?.isSelected != state.showSuccessNotifications
     }
 
+    /** Exports the settings currently shown (applied or not) to a build file. */
+    private fun openExportDialog() {
+        val state = settings.state.copy().also { copyUiTo(it) }
+        ExportBuildConfigDialog(
+            project,
+            state,
+            enableBuildConfiguration = { useBuildConfigurationCheckBox?.isSelected = true },
+            afterInsert = { updateBuildConfigurationLabel() },
+            openEditor = false
+        ).show()
+    }
+
     override fun apply() {
-        val state = settings.state
+        copyUiTo(settings.state)
+        pendingExecuteOnSave = null
+        // Show problems again after the settings changed and show or hide the status bar widget.
+        SpotlessStatus.getInstance(project).settingsChanged()
+        SpotlessStatusBarWidgetFactory.update(project)
+    }
+
+    private fun copyUiTo(state: SpotlessFormatSettings.State) {
         val defaults = SpotlessFormatSettings.State()
         state.configurationMode = configurationModeComboBox?.selectedItem as? SpotlessFormatSettings.ConfigurationMode ?: defaults.configurationMode
         state.formatterType = formatterTypeComboBox?.selectedItem as? SpotlessFormatSettings.FormatterType ?: defaults.formatterType
@@ -292,12 +377,9 @@ class SpotlessFormatConfigurable(private val project: Project) : SearchableConfi
         state.supportedExtensions = supportedExtensionsField?.text ?: defaults.supportedExtensions
         state.executeOnSave = executeOnSaveCheckBox?.isSelected ?: pendingExecuteOnSave ?: defaults.executeOnSave
         state.overrideReformatAction = overrideReformatCheckBox?.isSelected ?: defaults.overrideReformatAction
+        state.useBuildConfiguration = useBuildConfigurationCheckBox?.isSelected ?: defaults.useBuildConfiguration
         state.enableNotifications = enableNotificationsCheckBox?.isSelected ?: defaults.enableNotifications
         state.showSuccessNotifications = showSuccessNotificationsCheckBox?.isSelected ?: defaults.showSuccessNotifications
-        pendingExecuteOnSave = null
-        // Show problems again after the settings changed and show or hide the status bar widget.
-        SpotlessStatus.getInstance(project).settingsChanged()
-        SpotlessStatusBarWidgetFactory.update(project)
     }
 
     override fun reset() {
@@ -317,6 +399,8 @@ class SpotlessFormatConfigurable(private val project: Project) : SearchableConfi
             executeOnSaveCheckBox?.isSelected = pendingExecuteOnSave ?: state.executeOnSave
             pendingExecuteOnSave = null
             overrideReformatCheckBox?.isSelected = state.overrideReformatAction
+            useBuildConfigurationCheckBox?.isSelected = state.useBuildConfiguration
+            updateBuildConfigurationLabel()
             enableNotificationsCheckBox?.isSelected = state.enableNotifications
             showSuccessNotificationsCheckBox?.isSelected = state.showSuccessNotifications
         } finally {
@@ -338,6 +422,8 @@ class SpotlessFormatConfigurable(private val project: Project) : SearchableConfi
         spotlessConfigField = null
         supportedExtensionsField = null
         overrideReformatCheckBox = null
+        useBuildConfigurationCheckBox = null
+        buildConfigurationLabel = null
         enableNotificationsCheckBox = null
         showSuccessNotificationsCheckBox = null
     }

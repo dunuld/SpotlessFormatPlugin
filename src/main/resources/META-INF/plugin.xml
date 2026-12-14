@@ -18,7 +18,9 @@
         An optional <b>license header</b> file can be applied to Java files in every mode.
         Formatting can run as an <i>Action on Save</i> and can optionally be used by <i>Reformat Code</i>
         for whole files with configured extensions. A commit check reports committed files that are not formatted,
-        like <code>spotlessCheck</code>.
+        like <code>spotlessCheck</code>. The Spotless configuration can be read from <code>pom.xml</code> /
+        <code>build.gradle(.kts)</code>, and the plugin settings can be exported to the build file
+        (<i>Tools | Export Spotless Configuration to Build File</i>) so that CI enforces them.
         ]]></description>
 
     <depends>com.intellij.modules.platform</depends>
@@ -47,4 +49,11 @@
 
         <formattingService implementation="de.spotlessformatplugin.formatting.SpotlessFormattingService"/>
     </extensions>
+
+    <actions>
+        <action id="de.spotlessformatplugin.ExportBuildConfig"
+                class="de.spotlessformatplugin.actions.ExportBuildConfigAction">
+            <add-to-group group-id="ToolsMenu" anchor="last"/>
+        </action>
+    </actions>
 </idea-plugin>

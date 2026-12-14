@@ -76,6 +76,31 @@ class EclipseFormatterTest : BasePlatformTestCase() {
         assertEquals(after, psiFile.text)
     }
 
+    fun testBuildConfigurationWithDefaultsAndInlineImportOrder() {
+        val settings = SpotlessFormatSettings.State()
+        settings.fromBuildConfiguration = true
+        settings.inlineImportOrder = listOf("java", "org", "")
+
+        val before = """
+            import org.example.B;
+            import com.example.C;
+            import java.util.List;
+            public class Test {
+            List<B> b;
+            C c;
+            }
+        """.trimIndent()
+
+        val psiFile = myFixture.configureByText("Test.java", before)
+        format(psiFile, settings)
+
+        val text = psiFile.text
+        assertTrue(text, text.indexOf("import java.util.List;") < text.indexOf("import org.example.B;"))
+        assertTrue(text, text.indexOf("import org.example.B;") < text.indexOf("import com.example.C;"))
+        // The Eclipse default formatter indents with tabs.
+        assertTrue(text, text.contains("\n\tList<B> b;"))
+    }
+
     fun testOptimizeImportsDoesNotCrash() {
         val formatterFile = File(tempDir, "formatter.xml")
         formatterFile.createNewFile()
@@ -453,6 +478,30 @@ class EclipseFormatterTest : BasePlatformTestCase() {
 
         eclipseFormatter.format(file, text, settings.copy().also { it.formatterXmlPath = "" }, 21)
         assertEquals("a removed configuration needs a new formatter", 4, eclipseFormatter.formatterCreations)
+    }
+
+    fun testRebuildsFormatterWhenBuildConfigurationChanges() {
+        val before = "import com.example.Foo;\nimport java.util.List;\n\nclass Build {}\n"
+        val file = myFixture.configureByText("Build.java", before).virtualFile
+
+        val settings = SpotlessFormatSettings.State()
+        settings.fromBuildConfiguration = true
+        settings.inlineImportOrder = listOf("java", "com")
+        // Only the import block is compared: with the Eclipse defaults the class body is reformatted as well.
+        val javaFirst = eclipseFormatter.format(file, before, settings, 21)
+        assertTrue(javaFirst, javaFirst!!.startsWith("import java.util.List;\n\nimport com.example.Foo;\n"))
+        assertEquals(1, eclipseFormatter.formatterCreations)
+
+        // An import order changed in the build file must not reuse the formatter of the old order.
+        settings.inlineImportOrder = listOf("com", "java")
+        val comFirst = eclipseFormatter.format(file, before, settings, 21)
+        assertTrue(comFirst, comFirst!!.startsWith("import com.example.Foo;\n\nimport java.util.List;\n"))
+        assertEquals(2, eclipseFormatter.formatterCreations)
+
+        // Eclipse defaults from the build file differ from the IDE settings without a formatter XML.
+        settings.fromBuildConfiguration = false
+        eclipseFormatter.format(file, before, settings, 21)
+        assertEquals(3, eclipseFormatter.formatterCreations)
     }
 
     fun testJavaSourceLevelMapping() {

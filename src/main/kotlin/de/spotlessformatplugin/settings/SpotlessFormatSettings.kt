@@ -75,6 +75,20 @@ class SpotlessFormatSettings : PersistentStateComponent<SpotlessFormatSettings.S
          */
         var spotlessConfigPath: String = ""
 
+        /**
+         * Detect the Spotless Java configuration from `pom.xml` / `build.gradle(.kts)` and use it instead of the
+         * formatter settings above. The IDE settings remain the fallback if nothing (supported) is detected.
+         */
+        var useBuildConfiguration: Boolean = false
+
+        /** Runtime only: the effective settings were derived from a build file (see BuildConfigDetector). */
+        @get:Transient
+        var fromBuildConfiguration: Boolean = false
+
+        /** Runtime only: import order given inline in the build file (`importOrder("java", "javax")`). */
+        @get:Transient
+        var inlineImportOrder: List<String>? = null
+
         /** Show error and warning notifications. */
         var enableNotifications: Boolean = true
 
