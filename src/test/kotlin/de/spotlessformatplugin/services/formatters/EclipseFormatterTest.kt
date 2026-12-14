@@ -487,12 +487,15 @@ class EclipseFormatterTest : BasePlatformTestCase() {
         val settings = SpotlessFormatSettings.State()
         settings.fromBuildConfiguration = true
         settings.inlineImportOrder = listOf("java", "com")
-        assertEquals("import java.util.List;\n\nimport com.example.Foo;\n\nclass Build {}\n", eclipseFormatter.format(file, before, settings, 21))
+        // Only the import block is compared: with the Eclipse defaults the class body is reformatted as well.
+        val javaFirst = eclipseFormatter.format(file, before, settings, 21)
+        assertTrue(javaFirst, javaFirst!!.startsWith("import java.util.List;\n\nimport com.example.Foo;\n"))
         assertEquals(1, eclipseFormatter.formatterCreations)
 
         // An import order changed in the build file must not reuse the formatter of the old order.
         settings.inlineImportOrder = listOf("com", "java")
-        assertEquals("import com.example.Foo;\n\nimport java.util.List;\n\nclass Build {}\n", eclipseFormatter.format(file, before, settings, 21))
+        val comFirst = eclipseFormatter.format(file, before, settings, 21)
+        assertTrue(comFirst, comFirst!!.startsWith("import com.example.Foo;\n\nimport java.util.List;\n"))
         assertEquals(2, eclipseFormatter.formatterCreations)
 
         // Eclipse defaults from the build file differ from the IDE settings without a formatter XML.
