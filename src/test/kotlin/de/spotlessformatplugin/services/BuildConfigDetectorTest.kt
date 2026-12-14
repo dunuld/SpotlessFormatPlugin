@@ -122,8 +122,11 @@ class BuildConfigDetectorTest : TestCase() {
     }
 
     fun testMavenUnsupportedFormatterAndStyle() {
-        write("pom.xml", mavenJava("<palantirJavaFormat/>"))
-        assertTrue(unsupported(BuildConfigDetector.detect(root, root)).contains("palantirJavaFormat"))
+        write("pom.xml", mavenJava("<prettier/>"))
+        assertTrue(unsupported(BuildConfigDetector.detect(root, root)).contains("prettier"))
+
+        write("pom.xml", mavenJava("<palantirJavaFormat><style>GOOGLE</style></palantirJavaFormat>"))
+        assertTrue(unsupported(BuildConfigDetector.detect(root, root)).contains("GOOGLE"))
 
         write("pom.xml", mavenJava("<googleJavaFormat><style>AOSP</style></googleJavaFormat>"))
         assertTrue(unsupported(BuildConfigDetector.detect(root, root)).contains("AOSP"))
@@ -260,9 +263,32 @@ class BuildConfigDetectorTest : TestCase() {
         assertEquals(BuildConfigDetection.NotFound, BuildConfigDetector.detect(root, root))
     }
 
-    fun testGradlePalantirIsUnsupported() {
-        write("build.gradle", "spotless { java { palantirJavaFormat() } }")
-        assertTrue(unsupported(BuildConfigDetector.detect(root, root)).contains("palantirJavaFormat"))
+    fun testPalantirJavaFormat() {
+        write("pom.xml", mavenJava("<palantirJavaFormat><version>2.103.0</version></palantirJavaFormat>"))
+        val maven = detected(BuildConfigDetector.detect(root, root))
+        assertEquals(FormatterType.PALANTIR_JAVA_FORMAT, maven.formatter)
+        assertEquals(emptyList<String>(), maven.ignoredSteps)
+        File(root, "pom.xml").delete()
+
+        write("build.gradle", "spotless { java { palantirJavaFormat('2.103.0') } }")
+        val gradle = detected(BuildConfigDetector.detect(root, root))
+        assertEquals(FormatterType.PALANTIR_JAVA_FORMAT, gradle.formatter)
+
+        // Spotless' palantirJavaFormat() always sorts imports and removes unused imports.
+        val state = gradle.applyTo(SpotlessFormatSettings.State().apply { palantirFixImports = false })
+        assertEquals(FormatterType.PALANTIR_JAVA_FORMAT, state.formatterType)
+        assertTrue(state.palantirFixImports)
+    }
+
+    fun testGradlePalantirOtherStyleAndSecondFormatterAreUnsupported() {
+        write("build.gradle", "spotless { java { palantirJavaFormat().style(\"AOSP\") } }")
+        assertTrue(unsupported(BuildConfigDetector.detect(root, root)).contains("PALANTIR"))
+
+        write("build.gradle", "spotless { java { palantirJavaFormat(); googleJavaFormat() } }")
+        assertTrue(unsupported(BuildConfigDetector.detect(root, root)).contains("more than one"))
+
+        write("build.gradle", "spotless { java { prettier() } }")
+        assertTrue(unsupported(BuildConfigDetector.detect(root, root)).contains("prettier"))
     }
 
     fun testGradleSubprojectUsesConfigurationOfRootProject() {
@@ -277,7 +303,7 @@ class BuildConfigDetectorTest : TestCase() {
 
     fun testUnsupportedModuleConfigurationIsNotOverriddenByParent() {
         write("build.gradle", "spotless { java { googleJavaFormat() } }")
-        write("app/build.gradle", "spotless { java { palantirJavaFormat() } }")
+        write("app/build.gradle", "spotless { java { prettier() } }")
 
         val result = BuildConfigDetector.detect(File(root, "app"), root)
         assertEquals(File(root, "app/build.gradle"), (result as BuildConfigDetection.Unsupported).buildFile)

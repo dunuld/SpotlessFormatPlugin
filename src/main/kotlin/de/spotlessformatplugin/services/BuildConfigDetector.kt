@@ -29,6 +29,8 @@ data class BuildJavaConfig(
         it.importOrderPath = importOrderFile?.absolutePath.orEmpty()
         it.inlineImportOrder = if (importOrderFile == null) importOrder else null
         it.gjfFixImports = removeUnusedImports
+        // Spotless' palantirJavaFormat() always sorts imports and removes unused imports.
+        if (formatter == SpotlessFormatSettings.FormatterType.PALANTIR_JAVA_FORMAT) it.palantirFixImports = true
         it.fromBuildConfiguration = true
     }
 }
@@ -51,10 +53,10 @@ sealed interface BuildConfigDetection {
  * Detects the Spotless Java configuration of a Maven or Gradle build without running the build.
  *
  * - **Maven**: `pom.xml` is parsed (XXE disabled) for the `spotless-maven-plugin` and its `<java>` configuration
- *   (`<eclipse><file>`, `<googleJavaFormat/>`, `<importOrder><file>|<order>`, `<removeUnusedImports/>`).
+ *   (`<eclipse><file>`, `<googleJavaFormat/>`, `<palantirJavaFormat/>`, `<importOrder><file>|<order>`, `<removeUnusedImports/>`).
  *   `${basedir}`, `${project.basedir}` and simple properties of the same POM are expanded.
  * - **Gradle**: `build.gradle` / `build.gradle.kts` are scanned statically for a literal
- *   `spotless { java { ... } }` block (`eclipse().configFile("...")`, `googleJavaFormat()`, `importOrderFile("...")`,
+ *   `spotless { java { ... } }` block (`eclipse().configFile("...")`, `googleJavaFormat()`, `palantirJavaFormat()`, `importOrderFile("...")`,
  *   `importOrder("a", "b")`, `removeUnusedImports()`). Only string literals, `file("...")`,
  *   `rootProject.file("...")` and `$rootDir` / `$projectDir` are understood. Anything else (variables, script
  *   plugins, convention plugins, `apply from:`) is reported as [BuildConfigDetection.Unsupported].
@@ -69,7 +71,7 @@ object BuildConfigDetector {
     private val GRADLE_SETTINGS_FILE_NAMES = listOf("settings.gradle.kts", "settings.gradle")
 
     /** Java formatter steps of Spotless that the plugin cannot run. */
-    private val UNSUPPORTED_FORMATTERS = listOf("palantirJavaFormat", "prettier", "cleanthat", "greclipse")
+    private val UNSUPPORTED_FORMATTERS = listOf("prettier", "cleanthat", "greclipse")
 
     /** Generic steps that the plugin always applies to Java files. */
     private val GENERIC_STEPS = listOf("trimTrailingWhitespace", "endWithNewline")
@@ -159,6 +161,14 @@ object BuildConfigDetector {
                     }
                     formatter = SpotlessFormatSettings.FormatterType.GOOGLE_JAVA_FORMAT
                 }
+                "palantirJavaFormat" -> {
+                    if (formatter != null) return unsupported("more than one Java formatter is configured")
+                    val style = childText(step, "style")
+                    if (style != null && !style.equals("PALANTIR", ignoreCase = true)) {
+                        return unsupported("Palantir Java Format style $style is not supported")
+                    }
+                    formatter = SpotlessFormatSettings.FormatterType.PALANTIR_JAVA_FORMAT
+                }
                 "importOrder" -> {
                     importOrderFile = resolve(step, "file").getOrElse { return unsupported(it.message!!) }
                     if (importOrderFile == null) importOrder = parseOrder(childText(step, "order"))
@@ -247,7 +257,8 @@ object BuildConfigDetector {
 
         val eclipse = findCalls(java, "eclipse")
         val gjf = findCalls(java, "googleJavaFormat")
-        if (eclipse.size + gjf.size > 1) return unsupported("more than one Java formatter is configured")
+        val palantir = findCalls(java, "palantirJavaFormat")
+        if (eclipse.size + gjf.size + palantir.size > 1) return unsupported("more than one Java formatter is configured")
 
         fun singlePath(method: String): Result<File?> {
             val calls = findCalls(java, method)
@@ -270,6 +281,12 @@ object BuildConfigDetector {
                     return unsupported("Google Java Format style AOSP is not supported")
                 }
                 SpotlessFormatSettings.FormatterType.GOOGLE_JAVA_FORMAT
+            }
+            palantir.isNotEmpty() -> {
+                if (Regex("""(?i)style\s*\(?\s*["'](GOOGLE|AOSP)""").containsMatchIn(java)) {
+                    return unsupported("Palantir Java Format styles other than PALANTIR are not supported")
+                }
+                SpotlessFormatSettings.FormatterType.PALANTIR_JAVA_FORMAT
             }
             else -> null
         }
@@ -521,14 +538,14 @@ object BuildConfigDetector {
     ): BuildConfigDetection {
         if (formatter == null) {
             return BuildConfigDetection.Unsupported(
-                buildFile, "no supported Java formatter (eclipse or googleJavaFormat) is configured"
+                buildFile, "no supported Java formatter (eclipse, googleJavaFormat or palantirJavaFormat) is configured"
             )
         }
         val ignoredSteps = ignored.toMutableList()
         if (formatter == SpotlessFormatSettings.FormatterType.ECLIPSE && removeUnusedImports) {
             ignoredSteps += "removeUnusedImports"
         }
-        if (formatter == SpotlessFormatSettings.FormatterType.GOOGLE_JAVA_FORMAT &&
+        if (formatter != SpotlessFormatSettings.FormatterType.ECLIPSE &&
             (importOrderFile != null || importOrder != null)
         ) {
             ignoredSteps += "importOrder"

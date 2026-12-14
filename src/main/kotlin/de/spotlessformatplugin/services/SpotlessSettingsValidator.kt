@@ -8,7 +8,21 @@ import java.io.File
 
 class SpotlessSettingsValidator(private val project: Project, private val notifier: SpotlessNotifier) {
 
-    fun validate(state: SpotlessFormatSettings.State, virtualFile: VirtualFile, resolvedConfigPath: String?): Boolean {
+    fun validate(state: SpotlessFormatSettings.State, virtualFile: VirtualFile, resolvedConfigPath: String?): Boolean =
+        validateFormatterSettings(state, virtualFile, resolvedConfigPath) && validateLicenseHeader(state, virtualFile)
+
+    /** The license header is optional and only applied to Java files, so it is only checked for those. */
+    private fun validateLicenseHeader(state: SpotlessFormatSettings.State, virtualFile: VirtualFile): Boolean {
+        if (!virtualFile.extension.equals("java", ignoreCase = true)) return true
+        val headerFile = SpotlessPaths.resolve(project, state.licenseHeaderPath) ?: return true
+        return checkReadableFile(headerFile, "validation.license.header.not.found", "validation.license.header.not.readable")
+    }
+
+    private fun validateFormatterSettings(
+        state: SpotlessFormatSettings.State,
+        virtualFile: VirtualFile,
+        resolvedConfigPath: String?
+    ): Boolean {
         if (state.useSpotlessConfig) {
             val configPath = state.spotlessConfigPath.trim()
             // The import order file is optional in the generic mode.
@@ -23,7 +37,8 @@ class SpotlessSettingsValidator(private val project: Project, private val notifi
 
         return when (state.formatterType) {
             SpotlessFormatSettings.FormatterType.ECLIPSE -> validateEclipseSettings(state, virtualFile)
-            SpotlessFormatSettings.FormatterType.GOOGLE_JAVA_FORMAT -> true
+            SpotlessFormatSettings.FormatterType.GOOGLE_JAVA_FORMAT,
+            SpotlessFormatSettings.FormatterType.PALANTIR_JAVA_FORMAT -> true
         }
     }
 

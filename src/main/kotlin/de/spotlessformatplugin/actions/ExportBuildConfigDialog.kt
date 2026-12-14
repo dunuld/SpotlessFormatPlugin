@@ -36,6 +36,7 @@ import de.spotlessformatplugin.services.ExportSettings
 import de.spotlessformatplugin.services.InsertResult
 import de.spotlessformatplugin.services.SpotlessNotifier
 import de.spotlessformatplugin.services.formatters.GoogleJavaFormatFormatter
+import de.spotlessformatplugin.services.formatters.PalantirJavaFormatFormatter
 import de.spotlessformatplugin.settings.SpotlessFormatSettings
 import java.awt.Font
 import java.awt.datatransfer.StringSelection
@@ -68,7 +69,12 @@ class ExportBuildConfigDialog(
 
     private val projectDir: File? = project.basePath?.let(::File)
     private val baseSettings: ExportSettings =
-        BuildConfigExporter.settingsFrom(state, project.basePath, GoogleJavaFormatFormatter.BUNDLED_VERSION)
+        BuildConfigExporter.settingsFrom(
+            state,
+            project.basePath,
+            GoogleJavaFormatFormatter.BUNDLED_VERSION,
+            PalantirJavaFormatFormatter.BUNDLED_VERSION
+        )
     private val targets: Map<BuildTarget, TargetInfo> = BuildTarget.entries.associateWith(::targetInfo)
 
     /** Where the single-profile copy of the Eclipse formatter XML is written. */

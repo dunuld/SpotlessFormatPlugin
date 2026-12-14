@@ -294,6 +294,87 @@ class BuildConfigExporterTest : TestCase() {
         assertEquals(File(root, "java.importorder"), genericSettings.importOrderFile)
     }
 
+    private fun palantirSettings(fixImports: Boolean = true) = ExportSettings(
+        formatter = FormatterType.PALANTIR_JAVA_FORMAT,
+        removeUnusedImports = fixImports,
+        palantirJavaFormatVersion = "2.103.0"
+    )
+
+    fun testGradlePalantirJavaFormatWithLicenseHeader() {
+        val header = write("config/license.txt", "/* (C) \$YEAR */\n")
+        val kotlin = BuildConfigExporter.generate(BuildTarget.GRADLE_KOTLIN, palantirSettings().copy(licenseHeaderFile = header), root)
+        assertTrue(kotlin, kotlin.contains("        palantirJavaFormat(\"2.103.0\")\n        licenseHeaderFile(\"config/license.txt\")\n"))
+        assertFalse(kotlin, kotlin.contains("//"))
+
+        val groovy = BuildConfigExporter.generate(BuildTarget.GRADLE_GROOVY, palantirSettings().copy(palantirJavaFormatVersion = null), root)
+        assertTrue(groovy, groovy.contains("        palantirJavaFormat()\n"))
+        assertFalse(groovy, groovy.contains("licenseHeaderFile"))
+    }
+
+    fun testMavenPalantirJavaFormatWithLicenseHeader() {
+        val header = write("config/license.txt", "/* (C) \$YEAR */\n")
+        val snippet = BuildConfigExporter.generate(BuildTarget.MAVEN, palantirSettings().copy(licenseHeaderFile = header), root)
+        assertTrue(
+            snippet, snippet.contains(
+                """
+                |      <palantirJavaFormat>
+                |        <version>2.103.0</version>
+                |      </palantirJavaFormat>
+                |      <licenseHeader>
+                |        <file>config/license.txt</file>
+                |      </licenseHeader>
+                |      <trimTrailingWhitespace/>
+                """.trimMargin()
+            )
+        )
+    }
+
+    fun testPalantirWithoutFixImportsAddsANote() {
+        for (target in BuildTarget.entries) {
+            val snippet = BuildConfigExporter.generate(target, palantirSettings(fixImports = false), root)
+            assertTrue(snippet, snippet.contains("always sorts imports and removes unused imports"))
+        }
+    }
+
+    fun testSettingsFromPalantirAndLicenseHeader() {
+        write("license.txt", "/* header */\n")
+        val state = SpotlessFormatSettings.State().apply {
+            formatterType = FormatterType.PALANTIR_JAVA_FORMAT
+            palantirFixImports = false
+            licenseHeaderPath = "license.txt"
+        }
+        val settings = BuildConfigExporter.settingsFrom(state, root.path, palantirJavaFormatVersion = "2.103.0")
+        assertEquals(FormatterType.PALANTIR_JAVA_FORMAT, settings.formatter)
+        assertFalse(settings.removeUnusedImports)
+        assertEquals("2.103.0", settings.palantirJavaFormatVersion)
+        assertEquals(File(root, "license.txt"), settings.licenseHeaderFile)
+        assertNull(BuildConfigExporter.settingsFrom(state, root.path, palantirJavaFormatVersion = "unknown").palantirJavaFormatVersion)
+
+        // The license header is exported in every mode; a missing file is reported.
+        val generic = SpotlessFormatSettings.State().apply {
+            configurationMode = SpotlessFormatSettings.ConfigurationMode.SPOTLESS
+            licenseHeaderPath = "missing-license.txt"
+        }
+        val genericSettings = BuildConfigExporter.settingsFrom(generic, root.path)
+        assertNull(genericSettings.licenseHeaderFile)
+        assertEquals(listOf("missing-license.txt"), genericSettings.missingFiles)
+    }
+
+    fun testPalantirRoundTripThroughBuildConfigDetector() {
+        for (target in BuildTarget.entries) {
+            val dir = File(root, "palantir-${target.name}").also { it.mkdirs() }
+            val initial = if (target == BuildTarget.MAVEN) "<project>\n</project>\n" else ""
+            val text = inserted(BuildConfigExporter.insert(target, initial, palantirSettings(), dir)).text
+            val config = detected(File(dir, target.fileName).also { it.writeText(text) })
+            assertEquals(FormatterType.PALANTIR_JAVA_FORMAT, config.formatter)
+            assertEquals("$target: ${config.ignoredSteps}", emptyList<String>(), config.ignoredSteps)
+
+            val again = BuildConfigExporter.settingsFrom(config.applyTo(SpotlessFormatSettings.State()), root.path)
+            assertEquals(FormatterType.PALANTIR_JAVA_FORMAT, again.formatter)
+            assertTrue(again.removeUnusedImports)
+        }
+    }
+
     // ------------------------------------------------------------------------------------------------ round trip
 
     private fun roundTrip(target: BuildTarget, settings: ExportSettings, options: ExportOptions = ExportOptions()) {

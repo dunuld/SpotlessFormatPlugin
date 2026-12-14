@@ -12,11 +12,13 @@
         <ul>
             <li><b>Eclipse formatter</b>: Eclipse JDT formatter XML (with profile selection) and import order files for Java</li>
             <li><b>Google Java Format</b>: bundled google-java-format, optionally removing unused imports and sorting imports</li>
+            <li><b>Palantir Java Format</b>: bundled palantir-java-format, optionally removing unused imports and sorting imports</li>
             <li><b>Generic Spotless steps</b>: trailing whitespace, final newline and optional import order</li>
         </ul>
-        Formatting can run as an <i>Action on Save</i> and can optionally replace the <i>Reformat Code</i> action
-        for configured file extensions. A commit check reports committed files that are not formatted, like
-        <code>spotlessCheck</code>. The Spotless configuration can be read from <code>pom.xml</code> /
+        An optional <b>license header</b> file can be applied to Java files in every mode.
+        Formatting can run as an <i>Action on Save</i> and can optionally be used by <i>Reformat Code</i>
+        for whole files with configured extensions. A commit check reports committed files that are not formatted,
+        like <code>spotlessCheck</code>. The Spotless configuration can be read from <code>pom.xml</code> /
         <code>build.gradle(.kts)</code>, and the plugin settings can be exported to the build file
         (<i>Tools | Export Spotless Configuration to Build File</i>) so that CI enforces them.
         ]]></description>
@@ -42,7 +44,10 @@
                            key="notification.group.spotless"
                            bundle="messages.SpotlessBundle"/>
 
-        <postStartupActivity implementation="de.spotlessformatplugin.actions.SpotlessReformatActionStartupActivity"/>
+        <statusBarWidgetFactory id="de.spotlessformatplugin.SpotlessStatus"
+                                implementation="de.spotlessformatplugin.statusbar.SpotlessStatusBarWidgetFactory"/>
+
+        <formattingService implementation="de.spotlessformatplugin.formatting.SpotlessFormattingService"/>
     </extensions>
 
     <actions>

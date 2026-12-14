@@ -29,7 +29,8 @@ enum class BuildTarget(val fileName: String) {
  * @property formatter `null` exports only the generic Spotless steps (mode *Generic Spotless steps*)
  * @property eclipseProfiles all profiles of [eclipseConfigFile]
  * @property eclipseProfile the profile the plugin uses (the selected one or the first)
- * @property removeUnusedImports Google Java Format: remove unused imports and sort imports
+ * @property removeUnusedImports Google/Palantir Java Format: remove unused imports and sort imports
+ * @property licenseHeaderFile license header file applied to Java files (`licenseHeaderFile`)
  * @property missingFiles configured paths that do not point to an existing file (they are not exported)
  */
 data class ExportSettings(
@@ -40,6 +41,8 @@ data class ExportSettings(
     val importOrderFile: File? = null,
     val removeUnusedImports: Boolean = false,
     val googleJavaFormatVersion: String? = null,
+    val palantirJavaFormatVersion: String? = null,
+    val licenseHeaderFile: File? = null,
     val missingFiles: List<String> = emptyList()
 ) {
     /** Spotless rejects formatter XML files with more than one profile. */
@@ -108,7 +111,8 @@ object BuildConfigExporter {
     fun settingsFrom(
         state: SpotlessFormatSettings.State,
         projectBasePath: String?,
-        googleJavaFormatVersion: String? = null
+        googleJavaFormatVersion: String? = null,
+        palantirJavaFormatVersion: String? = null
     ): ExportSettings {
         val missing = mutableListOf<String>()
         fun existing(path: String): File? {
@@ -120,9 +124,11 @@ object BuildConfigExporter {
             return file.absoluteFile.normalize()
         }
 
+        // The license header is applied to Java files in every mode.
+        val licenseHeader = existing(state.licenseHeaderPath)
         if (state.configurationMode == SpotlessFormatSettings.ConfigurationMode.SPOTLESS) {
             val importOrder = existing(state.spotlessConfigPath)
-            return ExportSettings(formatter = null, importOrderFile = importOrder, missingFiles = missing)
+            return ExportSettings(formatter = null, importOrderFile = importOrder, licenseHeaderFile = licenseHeader, missingFiles = missing)
         }
         return when (state.formatterType) {
             FormatterType.ECLIPSE -> {
@@ -136,13 +142,23 @@ object BuildConfigExporter {
                     eclipseProfiles = profiles,
                     eclipseProfile = profile,
                     importOrderFile = importOrder,
+                    licenseHeaderFile = licenseHeader,
                     missingFiles = missing
                 )
             }
             FormatterType.GOOGLE_JAVA_FORMAT -> ExportSettings(
                 formatter = FormatterType.GOOGLE_JAVA_FORMAT,
                 removeUnusedImports = state.gjfFixImports,
-                googleJavaFormatVersion = googleJavaFormatVersion?.takeIf { VERSION.matches(it) }
+                googleJavaFormatVersion = googleJavaFormatVersion?.takeIf { VERSION.matches(it) },
+                licenseHeaderFile = licenseHeader,
+                missingFiles = missing
+            )
+            FormatterType.PALANTIR_JAVA_FORMAT -> ExportSettings(
+                formatter = FormatterType.PALANTIR_JAVA_FORMAT,
+                removeUnusedImports = state.palantirFixImports,
+                palantirJavaFormatVersion = palantirJavaFormatVersion?.takeIf { VERSION.matches(it) },
+                licenseHeaderFile = licenseHeader,
+                missingFiles = missing
             )
         }
     }
@@ -188,8 +204,13 @@ object BuildConfigExporter {
                 val version = settings.googleJavaFormatVersion?.let(::str).orEmpty()
                 java += "googleJavaFormat($version)" + if (settings.removeUnusedImports) ".reorderImports(true)" else ""
             }
+            FormatterType.PALANTIR_JAVA_FORMAT -> {
+                palantirImportsNote(settings)?.let { java += "// $it" }
+                java += "palantirJavaFormat(${settings.palantirJavaFormatVersion?.let(::str).orEmpty()})"
+            }
             null -> settings.importOrderFile?.let { java += "importOrderFile(${path(it)})" }
         }
+        settings.licenseHeaderFile?.let { java += "licenseHeaderFile(${path(it)})" }
         java += "trimTrailingWhitespace()"
         java += "endWithNewline()"
 
@@ -241,7 +262,23 @@ object BuildConfigExporter {
                     java += 0 to "</googleJavaFormat>"
                 }
             }
+            FormatterType.PALANTIR_JAVA_FORMAT -> {
+                palantirImportsNote(settings)?.let { java += 0 to "<!-- ${it.replace("--", "- -")} -->" }
+                val version = settings.palantirJavaFormatVersion
+                if (version == null) {
+                    java += 0 to "<palantirJavaFormat/>"
+                } else {
+                    java += 0 to "<palantirJavaFormat>"
+                    java += 1 to "<version>${xmlEscape(version)}</version>"
+                    java += 0 to "</palantirJavaFormat>"
+                }
+            }
             null -> settings.importOrderFile?.let(::importOrder)
+        }
+        settings.licenseHeaderFile?.let {
+            java += 0 to "<licenseHeader>"
+            java += 1 to "<file>${path(it)}</file>"
+            java += 0 to "</licenseHeader>"
         }
         java += 0 to "<trimTrailingWhitespace/>"
         java += 0 to "<endWithNewline/>"
@@ -261,6 +298,14 @@ object BuildConfigExporter {
         lines += 0 to "</plugin>"
         return lines
     }
+
+    /** Spotless' palantirJavaFormat() always sorts imports and removes unused ones, unlike the plugin with the option off. */
+    private fun palantirImportsNote(settings: ExportSettings): String? =
+        if (settings.removeUnusedImports) {
+            null
+        } else {
+            "Spotless' palantirJavaFormat() always sorts imports and removes unused imports (in the IDE plugin this option is off)."
+        }
 
     private fun profileNote(settings: ExportSettings): String? {
         if (!settings.hasMultipleProfiles) return null

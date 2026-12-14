@@ -11,7 +11,7 @@
 
 # Spotless Formatter Plugin for IntelliJ IDEA
 
-**SpotlessFormatPlugin** brings [Spotless](https://github.com/diffplug/spotless)-style formatting directly into IntelliJ IDEA. It helps teams enforce consistent formatting with **Eclipse XML formatters**, **Google Java Format**, or the **generic Spotless steps** (trailing whitespace, final newline, import order).
+**SpotlessFormatPlugin** brings [Spotless](https://github.com/diffplug/spotless)-style formatting directly into IntelliJ IDEA. It helps teams enforce consistent formatting with **Eclipse XML formatters**, **Google Java Format**, **Palantir Java Format**, or the **generic Spotless steps** (trailing whitespace, final newline, import order), plus an optional **license header**.
 
 > ℹ️ The plugin runs the formatters itself and never executes your build. Optionally, it can **read** the Spotless Java configuration from `pom.xml` / `build.gradle(.kts)` (simple, literal configurations only, see [Configuration from the build file](#3-configuration-from-the-build-file)).
 
@@ -22,17 +22,20 @@
 - 🛠️ **Multiple Formatter Engines**:
   - **Eclipse Formatter**: Formats Java files using shared Eclipse JDT formatter XML profiles and `.importorder` files with the embedded Eclipse JDT core formatter. Named profiles in the XML file are detected automatically. The Java source level is taken from the file's module. Other file types only get trailing-whitespace and final-newline fixes.
   - **Google Java Format**: Formats Java files according to the Google Java Style Guide using the bundled google-java-format. Optionally removes unused imports and sorts imports, like the google-java-format CLI does by default.
+  - **Palantir Java Format**: Formats Java files in the Palantir style (a google-java-format variant with 4-space indentation and 120 columns) using the bundled palantir-java-format. Optionally removes unused imports and sorts imports.
   - **Generic Spotless Steps**: Trims trailing whitespace, ensures a final newline and, for Java files, applies an optional import order file.
+- 📜 **License Header**: Optionally applies a license header file to Java files in every mode, using Spotless' license header step (`$YEAR` is replaced by the current year, existing years are kept).
 - 🏗️ **Configuration from the Build File** *(optional)*: Detects the Spotless Java configuration (`eclipse` / `googleJavaFormat`, import order, `removeUnusedImports`) from the `spotless-maven-plugin` in `pom.xml` or a literal `spotless { java { ... } }` block in `build.gradle(.kts)`, so formatter files do not have to be configured twice.
 - 📤 **Export to the Build File**: Generates the Spotless configuration that matches the plugin settings for `build.gradle.kts`, `build.gradle` or `pom.xml` (optionally with `ratchetFrom`) and inserts it into the build file or copies it to the clipboard, so that CI can enforce the same formatting with `spotlessCheck`.
 - 🔍 **Hierarchical Import Order Lookup**: In the generic mode, a relative import order path is searched upwards from the formatted file, up to the project root. This works well for multi-module projects.
 - 💾 **Actions on Save**: Formats files when you save them explicitly, integrated in **Settings > Tools > Actions on Save**. Formatting runs in the background, only for files of the current project, and the formatted content is what gets saved.
-- ⌨️ **Reformat Code Action Override**: Optionally replaces IntelliJ's **Reformat Code** action (`Cmd+Alt+L` on macOS / `Ctrl+Alt+L` on Windows/Linux). When every selected file has a configured extension, those files are formatted with Spotless. Directories and other files keep the standard behavior.
+- ⌨️ **Reformat Code Integration**: Optionally registers Spotless as a formatting service for IntelliJ's **Reformat Code** (`Cmd+Alt+L` on macOS / `Ctrl+Alt+L` on Windows/Linux), using the official IntelliJ formatting API instead of replacing the action. Whole files with a configured extension are formatted with Spotless - also when reformatting directories or multiple files. Selections, other files and automatic formatting (e.g. after refactorings) keep using the IDE formatter.
 - ✅ **Commit Check**: Like `spotlessCheck` in the build, the **Check Spotless formatting** option in the commit dialog reports committed files that are not formatted according to the plugin settings. Files are not modified by the check; the reported problem offers **Format with Spotless**.
 - ✍️ **Safe Editing**: Only changed lines are replaced, so the caret, folding and undo history are preserved. If you keep typing while a slow formatter runs, the result is discarded instead of overwriting your changes.
 - ⚙️ **Configurable File Extensions**: Define the comma-separated file extensions that are formatted (default: `java,xml`).
 - 📁 **Per-Project, Shareable Configuration**: Settings are saved per project (`.idea/spotless-format-settings.xml`). Relative paths and `$PROJECT_DIR$` are resolved against the project root, so the settings work on every machine.
-- 🚨 **Validation & Notifications**: Live validation in the settings UI. Error notifications are on by default. Success notifications are optional.
+- 🚨 **Validation & Notifications**: Live validation in the settings UI. Error notifications are on by default, but the same problem is shown only once until a file was formatted successfully, the settings changed or 10 minutes passed. Success notifications are optional.
+- 📊 **Status Bar Widget**: While Spotless is used (on save or for Reformat Code), the status bar shows `Spotless: OK`, `Spotless: warning` or `Spotless: error` with the last problem as tooltip. Click it to open the plugin settings.
 
 ---
 
@@ -82,17 +85,20 @@ Spotless Formatter Settings
 │
 ├── (Mode: Formatter)
 │   ├── Formatter Selection:
-│   │   └── Formatter type: [ Eclipse | Google Java Format ]
+│   │   └── Formatter type: [ Eclipse | Google Java Format | Palantir Java Format ]
 │   ├── Eclipse:
 │   │   ├── Formatter XML: (path to eclipse-formatter.xml)
 │   │   ├── Formatter profile: [ Default | CustomProfile ]
 │   │   └── Import order file: (path to custom.importorder)
-│   └── Google Java Format:
+│   ├── Google Java Format:
+│   │   └── [x] Remove unused imports and sort imports
+│   └── Palantir Java Format:
 │       └── [x] Remove unused imports and sort imports
 │
 ├── (Mode: Generic Spotless steps)
 │   └── Import order file: (optional, e.g. config/java.importorder)
 │
+├── License header file: (optional, e.g. config/license-header.txt)
 ├── Supported extensions: java,xml
 ├── [x] Show error notifications
 └── [ ] Show a notification after each successful formatting
@@ -103,9 +109,9 @@ All paths can be absolute, relative to the project root, or use `$PROJECT_DIR$`.
 ### 1. General Controls
 - **Execute Spotless on save for changed files**: When enabled, project files matching the supported extensions are formatted when you save them explicitly (for example with `Cmd+S` / `Ctrl+S`).
   > 💡 **Actions on Save**: You can also toggle this option directly under **Settings > Tools > Actions on Save > "Format changed files with Spotless"**.
-- **Use Spotless when running IntelliJ's reformat code action**: When enabled, pressing `Cmd+Alt+L` (macOS) / `Ctrl+Alt+L` (Windows/Linux) formats the selected files with Spotless instead of the standard IDE formatter. This only applies when every selected file has a supported extension; otherwise the IDE formatter runs.
+- **Use Spotless when running IntelliJ's reformat code action**: When enabled, **Reformat Code** (`Cmd+Alt+L` on macOS / `Ctrl+Alt+L` on Windows/Linux, also on directories) formats whole files with a supported extension with Spotless instead of the standard IDE formatter. Formatting runs in the background with a progress indicator. Reformatting a selection, files with other extensions and automatic formatting (for example after refactorings) still use the IDE formatter. *Optimize Imports* is not affected.
 - **Supported Extensions**: Comma-separated list of file extensions to format (e.g., `java,xml,kt`).
-- **Show error notifications**: Balloon notifications for configuration problems and formatting errors (on by default).
+- **Show error notifications**: Balloon notifications for configuration problems and formatting errors (on by default). An identical problem is shown only once until a file was formatted successfully, the settings changed or 10 minutes passed, so a broken configuration does not produce a balloon on every save. The current status is always visible in the status bar widget.
 - **Show a notification after each successful formatting**: Off by default, so saving does not produce a balloon every time.
 
 ### Commit Check
@@ -123,12 +129,20 @@ Select and configure a specific formatting engine:
 - **Google Java Format**:
   - Uses the google-java-format version bundled with the plugin (shown in the settings). Applies to `.java` files.
   - **Remove unused imports and sort imports**: Enabled by default, matching the google-java-format CLI.
+- **Palantir Java Format**:
+  - Uses the palantir-java-format version bundled with the plugin (shown in the settings) with the Palantir style. Applies to `.java` files.
+  - **Remove unused imports and sort imports**: Enabled by default (separate option from Google Java Format).
 
 #### Mode: Generic Spotless Steps
 Trims trailing whitespace and ensures a final newline for all supported files.
 - **Import order file** *(optional)*: An Eclipse-style import order file (e.g. `java.importorder`) applied to Java files.
   - *Hierarchical Search*: A relative path is searched upwards from the folder of the formatted file, but never above the project root. If nothing is found there, the path is resolved against the project root.
   - Spotless build scripts such as `spotless.gradle` are **not** evaluated. If such a file is configured, only the whitespace steps are applied and a warning is shown.
+
+#### License Header (all modes)
+- **License header file** *(optional)*: Applied to Java files after the formatter, like `licenseHeaderFile` in a Spotless build configuration. Everything before the first `package`, `import`, `class`, `public` or `module` keyword is replaced by the content of the file.
+  - `$YEAR` in the file is replaced by the current year when the header is added; years in an existing matching header are kept.
+  - The path is resolved against the project root. If the file does not exist, Java files are not formatted and a configuration error is shown.
 
 ### 3. Configuration from the Build File
 Enable **Use Spotless configuration from build file** to take the Java formatter settings from your build instead of the settings above. The settings dialog shows what was detected in the project root (or why nothing was detected).
@@ -139,7 +153,7 @@ For each formatted file, the nearest `pom.xml`, `build.gradle.kts` or `build.gra
 
 ```xml
 <java>
-  <eclipse><file>${project.basedir}/config/eclipse.xml</file></eclipse>   <!-- or <googleJavaFormat/> -->
+  <eclipse><file>${project.basedir}/config/eclipse.xml</file></eclipse>   <!-- or <googleJavaFormat/>, <palantirJavaFormat/> -->
   <importOrder><file>config/java.importorder</file></importOrder>        <!-- or <order>java,javax,org,com</order> -->
   <removeUnusedImports/>
 </java>
@@ -152,7 +166,7 @@ For each formatted file, the nearest `pom.xml`, `build.gradle.kts` or `build.gra
 ```kotlin
 spotless {
     java {
-        eclipse().configFile("config/eclipse.xml")      // or googleJavaFormat()
+        eclipse().configFile("config/eclipse.xml")      // or googleJavaFormat(), palantirJavaFormat()
         importOrderFile("config/java.importorder")      // or importOrder("java", "javax", "org", "com")
         removeUnusedImports()
     }
@@ -161,13 +175,13 @@ spotless {
 
 Paths may be string literals, `file("...")`, `rootProject.file("...")` or use `$rootDir` / `$projectDir`; Groovy calls without parentheses are supported as well.
 
-**Limitations**: Only simple, literal configurations are recognised. Variables, version catalogs, `apply from:` script plugins, convention plugins in `buildSrc`, `subprojects { }` paths that differ per module, the AOSP style and other formatters (e.g. `palantirJavaFormat`, `prettier`) are not understood. In these cases the formatter settings of the IDE are used and a warning is shown once. Some Java steps are detected but not applied by the plugin (e.g. `licenseHeader`, `removeUnusedImports` together with Eclipse, `importOrder` together with Google Java Format); they are listed in the settings dialog. With Google Java Format, `removeUnusedImports` enables the *Remove unused imports and sort imports* option.
+**Limitations**: Only simple, literal configurations are recognised. Variables, version catalogs, `apply from:` script plugins, convention plugins in `buildSrc`, `subprojects { }` paths that differ per module, styles other than the default (e.g. AOSP) and other formatters (e.g. `prettier`) are not understood. In these cases the formatter settings of the IDE are used and a warning is shown once. Some Java steps are detected but not applied by the plugin (e.g. `licenseHeader` - use the *License header file* setting instead -, `removeUnusedImports` together with Eclipse, `importOrder` together with Google or Palantir Java Format); they are listed in the settings dialog. With Google Java Format, `removeUnusedImports` enables the *Remove unused imports and sort imports* option; with Palantir Java Format this option is always enabled, as Spotless' `palantirJavaFormat()` always sorts imports and removes unused imports.
 
 ### 4. Migrating from IDE Settings to the Build (Export)
 If your team formats with an Eclipse formatter XML (or Google Java Format) that is only configured in the IDE, nothing stops unformatted code from reaching the main branch. **Tools > Export Spotless Configuration to Build File…** (or the *Export to Build File…* button in the settings) moves the configuration into the build, so CI can enforce it:
 
 1. **Configure the plugin** as usual (formatter, formatter XML and profile, import order file) and check that formatting in the IDE gives the expected result.
-2. **Export**: choose the build tool (the `build.gradle.kts`, `build.gradle` or `pom.xml` of the project root is detected), check the preview and click *Export*. The generated configuration contains the formatter (`eclipse().configFile(...)` with the formatter XML, or `googleJavaFormat("<bundled version>")` with `removeUnusedImports()` / `reorderImports(true)` if *Remove unused imports and sort imports* is enabled), the import order file and `trimTrailingWhitespace()` / `endWithNewline()`. Paths are written relative to the build file. With *Insert into the build file*, the plugin `com.diffplug.spotless` is added to the `plugins { }` block and a `spotless { java { ... } }` block is appended (Gradle), or the `spotless-maven-plugin` is added to `<build><plugins>` (Maven); the change can be undone with *Undo*. Build files that already reference Spotless are never modified; copy the configuration to the clipboard instead and merge it by hand.
+2. **Export**: choose the build tool (the `build.gradle.kts`, `build.gradle` or `pom.xml` of the project root is detected), check the preview and click *Export*. The generated configuration contains the formatter (`eclipse().configFile(...)` with the formatter XML, or `googleJavaFormat("<bundled version>")` with `removeUnusedImports()` / `reorderImports(true)` if *Remove unused imports and sort imports* is enabled, or `palantirJavaFormat("<bundled version>")`), the import order file, the license header file (`licenseHeaderFile`) and `trimTrailingWhitespace()` / `endWithNewline()`. Paths are written relative to the build file. With *Insert into the build file*, the plugin `com.diffplug.spotless` is added to the `plugins { }` block and a `spotless { java { ... } }` block is appended (Gradle), or the `spotless-maven-plugin` is added to `<build><plugins>` (Maven); the change can be undone with *Undo*. Build files that already reference Spotless are never modified; copy the configuration to the clipboard instead and merge it by hand.
 3. **Ratchet** *(optional)*: enable *Ratchet: only check files changed since* `origin/main` to add `ratchetFrom`. Spotless then only checks (and `spotlessApply` only formats) files that changed since that Git reference, so an existing code base can adopt Spotless without one big reformatting commit. Alternatively, run `./gradlew spotlessApply` / `mvn spotless:apply` once and commit the result.
 4. **Share one configuration**: enable *Use the configuration from the build file from now on* (sets *Use Spotless configuration from build file*), so the IDE reads the formatter settings from the build and both can no longer drift apart.
 5. **Enforce it in CI**: run `./gradlew spotlessCheck` or `mvn spotless:check` in your pipeline. Note that the Gradle plugin adds `spotlessCheck` to `check` (and thus `build`) by default, so `./gradlew build` already fails for unformatted files.
@@ -222,8 +236,10 @@ Pre-configured run targets located under `.run/`:
 │   ├── main/
 │   │   ├── kotlin/de/spotlessformatplugin/
 │   │   │   ├── SpotlessBundle.kt        # Localized UI and notification texts
-│   │   │   ├── actions/                 # Reformat Code action wrapper, export action and dialog
+│   │   │   ├── actions/                 # Export to build file (action and dialog)
 │   │   │   ├── actionsonsave/           # Actions on Save integration (SpotlessActionOnSave, info provider)
+│   │   │   ├── formatting/              # Formatting service used by Reformat Code
+│   │   │   ├── statusbar/               # "Spotless: OK / error" status bar widget
 │   │   │   ├── services/                # Core formatting services & logic
 │   │   │   │   ├── BuildConfigDetector.kt # Reads the Spotless configuration from pom.xml / build.gradle(.kts)
 │   │   │   │   ├── BuildConfigService.kt  # Applies the detected build configuration to the settings
@@ -231,13 +247,17 @@ Pre-configured run targets located under `.run/`:
 │   │   │   │   ├── formatters/          # Engine implementations:
 │   │   │   │   │   ├── EclipseFormatter.kt
 │   │   │   │   │   ├── GoogleJavaFormatFormatter.kt
+│   │   │   │   │   ├── LicenseHeaderFormatter.kt
+│   │   │   │   │   ├── PalantirJavaFormatFormatter.kt
 │   │   │   │   │   └── SpotlessConfigFormatter.kt
 │   │   │   │   ├── DocumentUpdater.kt   # Applies results as minimal line edits
-│   │   │   │   ├── JdkCompilerAccess.kt # Grants google-java-format access to jdk.compiler
+│   │   │   │   ├── JdkCompilerAccess.kt # Grants google-/palantir-java-format access to jdk.compiler
 │   │   │   │   ├── SpotlessConfigResolver.kt
+│   │   │   │   ├── NotificationDeduplicator.kt # Shows an identical problem only once
 │   │   │   │   ├── SpotlessNotifier.kt
 │   │   │   │   ├── SpotlessPaths.kt     # Project-relative path resolution
 │   │   │   │   ├── SpotlessRunner.kt    # Snapshot -> format in background -> apply if unchanged
+│   │   │   │   ├── SpotlessStatus.kt    # Last problem and shown notifications per project
 │   │   │   │   └── SpotlessSettingsValidator.kt
 │   │   │   └── settings/                # Settings UI and Persistent State Component
 │   │   │       ├── SpotlessFormatConfigurable.kt
@@ -247,8 +267,8 @@ Pre-configured run targets located under `.run/`:
 │   │       └── META-INF/                # plugin.xml & plugin icon
 │   └── test/
 │       └── kotlin/de/spotlessformatplugin/
-│           ├── actions/                 # Reformat action tests
 │           ├── actionsonsave/           # Actions on save tests
+│           ├── formatting/              # Formatting service tests
 │           ├── services/                # Service & Formatter unit tests
 │           └── settings/                # Settings tests
 ├── build.gradle.kts                     # Gradle build script
