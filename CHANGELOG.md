@@ -14,6 +14,7 @@
 
 - Requires IntelliJ IDEA 2026.1 (build 261) or newer, the first version that runs on Java 25. This is needed for Eclipse JDT Core 3.48, which requires Java 25. The project now builds with a Java 25 toolchain.
 - Updated Eclipse JDT Core to 3.48.0 and Kotlin to 2.5.0.
+- Parsed formatter configurations, import order steps and formatter instances are cached and reused instead of being rebuilt for every formatted file. The cache is invalidated automatically when a configuration file (path, modification time or size) or a relevant setting changes.
 
 ## [0.3.0] - 2026-11-09
 
