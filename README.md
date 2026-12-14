@@ -30,7 +30,8 @@
 - ✍️ **Safe Editing**: Only changed lines are replaced, so the caret, folding and undo history are preserved. If you keep typing while a slow formatter runs, the result is discarded instead of overwriting your changes.
 - ⚙️ **Configurable File Extensions**: Define the comma-separated file extensions that are formatted (default: `java,xml`).
 - 📁 **Per-Project, Shareable Configuration**: Settings are saved per project (`.idea/spotless-format-settings.xml`). Relative paths and `$PROJECT_DIR$` are resolved against the project root, so the settings work on every machine.
-- 🚨 **Validation & Notifications**: Live validation in the settings UI. Error notifications are on by default. Success notifications are optional.
+- 🚨 **Validation & Notifications**: Live validation in the settings UI. Error notifications are on by default, but the same problem is shown only once until a file was formatted successfully, the settings changed or 10 minutes passed. Success notifications are optional.
+- 📊 **Status Bar Widget**: While Spotless is used (on save or for Reformat Code), the status bar shows `Spotless: OK`, `Spotless: warning` or `Spotless: error` with the last problem as tooltip. Click it to open the plugin settings.
 
 ---
 
@@ -100,7 +101,7 @@ All paths can be absolute, relative to the project root, or use `$PROJECT_DIR$`.
   > 💡 **Actions on Save**: You can also toggle this option directly under **Settings > Tools > Actions on Save > "Format changed files with Spotless"**.
 - **Use Spotless when running IntelliJ's reformat code action**: When enabled, **Reformat Code** (`Cmd+Alt+L` on macOS / `Ctrl+Alt+L` on Windows/Linux, also on directories) formats whole files with a supported extension with Spotless instead of the standard IDE formatter. Formatting runs in the background with a progress indicator. Reformatting a selection, files with other extensions and automatic formatting (for example after refactorings) still use the IDE formatter. *Optimize Imports* is not affected.
 - **Supported Extensions**: Comma-separated list of file extensions to format (e.g., `java,xml,kt`).
-- **Show error notifications**: Balloon notifications for configuration problems and formatting errors (on by default).
+- **Show error notifications**: Balloon notifications for configuration problems and formatting errors (on by default). An identical problem is shown only once until a file was formatted successfully, the settings changed or 10 minutes passed, so a broken configuration does not produce a balloon on every save. The current status is always visible in the status bar widget.
 - **Show a notification after each successful formatting**: Off by default, so saving does not produce a balloon every time.
 
 ### Commit Check
@@ -173,6 +174,7 @@ Pre-configured run targets located under `.run/`:
 │   │   │   ├── SpotlessBundle.kt        # Localized UI and notification texts
 │   │   │   ├── actionsonsave/           # Actions on Save integration (SpotlessActionOnSave, info provider)
 │   │   │   ├── formatting/              # Formatting service used by Reformat Code
+│   │   │   ├── statusbar/               # "Spotless: OK / error" status bar widget
 │   │   │   ├── services/                # Core formatting services & logic
 │   │   │   │   ├── formatters/          # Engine implementations:
 │   │   │   │   │   ├── EclipseFormatter.kt
@@ -181,9 +183,11 @@ Pre-configured run targets located under `.run/`:
 │   │   │   │   ├── DocumentUpdater.kt   # Applies results as minimal line edits
 │   │   │   │   ├── JdkCompilerAccess.kt # Grants google-java-format access to jdk.compiler
 │   │   │   │   ├── SpotlessConfigResolver.kt
+│   │   │   │   ├── NotificationDeduplicator.kt # Shows an identical problem only once
 │   │   │   │   ├── SpotlessNotifier.kt
 │   │   │   │   ├── SpotlessPaths.kt     # Project-relative path resolution
 │   │   │   │   ├── SpotlessRunner.kt    # Snapshot -> format in background -> apply if unchanged
+│   │   │   │   ├── SpotlessStatus.kt    # Last problem and shown notifications per project
 │   │   │   │   └── SpotlessSettingsValidator.kt
 │   │   │   └── settings/                # Settings UI and Persistent State Component
 │   │   │       ├── SpotlessFormatConfigurable.kt

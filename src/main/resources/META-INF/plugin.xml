@@ -40,6 +40,9 @@
                            key="notification.group.spotless"
                            bundle="messages.SpotlessBundle"/>
 
+        <statusBarWidgetFactory id="de.spotlessformatplugin.SpotlessStatus"
+                                implementation="de.spotlessformatplugin.statusbar.SpotlessStatusBarWidgetFactory"/>
+
         <formattingService implementation="de.spotlessformatplugin.formatting.SpotlessFormattingService"/>
     </extensions>
 </idea-plugin>

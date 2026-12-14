@@ -7,8 +7,11 @@
 ### Added
 
 - Commit check *Check Spotless formatting* (like `spotlessCheck`): reports committed files that are not formatted according to the Spotless settings, without modifying them, and offers to format them.
+- Status bar widget showing `Spotless: OK / warning / error` with the last problem as tooltip while Spotless is used (on save or for Reformat Code). A click opens the plugin settings.
 
 ### Changed
+
+- Less noisy notifications: an identical error or warning is shown only once until a file was formatted successfully, the settings changed or 10 minutes passed, instead of a balloon on every save.
 
 - Requires IntelliJ IDEA 2026.1 (build 261) or newer, the first version that runs on Java 25. This is needed for Eclipse JDT Core 3.48, which requires Java 25. The project now builds with a Java 25 toolchain.
 - Updated Eclipse JDT Core to 3.48.0 and Kotlin to 2.5.0.
