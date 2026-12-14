@@ -111,6 +111,38 @@ class SpotlessSettingsValidatorTest : BasePlatformTestCase() {
         assertTrue(validator.validate(state, psiFile.virtualFile, null))
     }
 
+    fun testPalantirJavaFormatNeedsNoConfiguration() {
+        val state = SpotlessFormatSettings.State()
+        state.formatterType = SpotlessFormatSettings.FormatterType.PALANTIR_JAVA_FORMAT
+
+        val psiFile = myFixture.configureByText("Test.java", "class Test {}")
+        assertTrue(validator.validate(state, psiFile.virtualFile, null))
+    }
+
+    fun testMissingLicenseHeaderFileIsInvalidForJavaFiles() {
+        val state = SpotlessFormatSettings.State()
+        state.formatterType = SpotlessFormatSettings.FormatterType.GOOGLE_JAVA_FORMAT
+        state.licenseHeaderPath = File(tempDir, "missing-header.txt").absolutePath
+
+        val javaFile = myFixture.configureByText("Test.java", "class Test {}")
+        assertFalse(validator.validate(state, javaFile.virtualFile, null))
+
+        // The header is only applied to Java files, so other files are not affected by a wrong path.
+        state.useSpotlessConfig = true
+        val xmlFile = myFixture.configureByText("test.xml", "<root/>")
+        assertTrue(validator.validate(state, xmlFile.virtualFile, null))
+    }
+
+    fun testExistingLicenseHeaderFileIsValid() {
+        val headerFile = File(tempDir, "HEADER").apply { writeText("/* License */\n") }
+        val state = SpotlessFormatSettings.State()
+        state.useSpotlessConfig = true
+        state.licenseHeaderPath = headerFile.absolutePath
+
+        val psiFile = myFixture.configureByText("Test.java", "class Test {}")
+        assertTrue(validator.validate(state, psiFile.virtualFile, null))
+    }
+
     fun testRelativeEclipsePathsAreResolvedAgainstProjectRoot() {
         val baseDir = File(project.basePath!!)
         val configDir = File(baseDir, "validator-config").apply { mkdirs() }
@@ -127,5 +159,17 @@ class SpotlessSettingsValidatorTest : BasePlatformTestCase() {
         } finally {
             configDir.deleteRecursively()
         }
+    }
+
+    fun testBuildConfigurationMayOmitEclipseFiles() {
+        val state = SpotlessFormatSettings.State()
+        state.formatterType = SpotlessFormatSettings.FormatterType.ECLIPSE
+        state.fromBuildConfiguration = true
+
+        val psiFile = myFixture.configureByText("Test.java", "class Test {}")
+        assertTrue(validator.validate(state, psiFile.virtualFile, null))
+
+        state.formatterXmlPath = File(tempDir, "missing.xml").absolutePath
+        assertFalse(validator.validate(state, psiFile.virtualFile, null))
     }
 }

@@ -64,12 +64,18 @@ class EclipseFormatter(
 
             val xmlFile = if (isJava) FileStamp.of(SpotlessPaths.resolve(project, settings.formatterXmlPath)) else null
             val importOrderFile = if (isJava) FileStamp.of(SpotlessPaths.resolve(project, settings.importOrderPath)) else null
+            // Spotless `eclipse()` without a configuration file (read from the build file) uses the Eclipse defaults.
+            val eclipseDefaults = isJava && xmlFile == null && settings.fromBuildConfiguration
+            val applyJdt = xmlFile != null || eclipseDefaults
             val key = CacheKey(
                 formatterXml = xmlFile,
+                eclipseDefaults = eclipseDefaults,
                 // The profile and Java release only matter if a formatter configuration is applied.
                 profile = settings.formatterProfile.takeIf { xmlFile != null },
-                javaRelease = javaRelease.takeIf { xmlFile != null },
-                importOrder = importOrderFile
+                javaRelease = javaRelease.takeIf { applyJdt },
+                importOrder = importOrderFile,
+                // An import order from the build file is only used if no import order file applies.
+                inlineImportOrder = settings.inlineImportOrder?.toList().takeIf { isJava && importOrderFile == null }
             )
 
             val formatted = cache.use(key, { createFormatter(key) }) { it.compute(text, File(virtualFile.path)) }
@@ -99,17 +105,20 @@ class EclipseFormatter(
     ): String {
         if (!isJava) return ChangedLines.format(text, changedLines)
 
+        // Same steps as createFormatter(), including the settings read from the build file.
         val xmlFile = SpotlessPaths.resolve(project, settings.formatterXmlPath)
-        val jdtStep = if (xmlFile != null && xmlFile.isFile) {
-            EclipseJdtStep(parseEclipseSettings(xmlFile, settings.formatterProfile), javaRelease)
-        } else {
-            null
+        val jdtStep = when {
+            xmlFile != null && xmlFile.isFile -> EclipseJdtStep(parseEclipseSettings(xmlFile, settings.formatterProfile), javaRelease)
+            // Spotless `eclipse()` without a configuration file (read from the build file) uses the Eclipse defaults.
+            settings.fromBuildConfiguration -> EclipseJdtStep(emptyMap(), javaRelease)
+            else -> null
         }
         val importOrderFile = SpotlessPaths.resolve(project, settings.importOrderPath)
-        val importOrderStep = if (importOrderFile != null && importOrderFile.isFile) {
-            ImportOrderStep.forJava().createFrom(importOrderFile)
-        } else {
-            null
+        val inlineImportOrder = settings.inlineImportOrder
+        val importOrderStep = when {
+            importOrderFile != null && importOrderFile.isFile -> ImportOrderStep.forJava().createFrom(importOrderFile)
+            inlineImportOrder != null -> ImportOrderStep.forJava().createFrom(*inlineImportOrder.toTypedArray())
+            else -> null
         }
 
         val file = File(virtualFile.path)
@@ -132,18 +141,27 @@ class EclipseFormatter(
     /** Everything a cached formatter depends on; file stamps make sure changed configuration files are re-read. */
     private data class CacheKey(
         val formatterXml: FileStamp?,
+        val eclipseDefaults: Boolean,
         val profile: String?,
         val javaRelease: Int?,
-        val importOrder: FileStamp?
+        val importOrder: FileStamp?,
+        val inlineImportOrder: List<String>?
     )
 
     private fun createFormatter(key: CacheKey): SpotlessFormatter {
         val steps = mutableListOf<FormatterStep>()
-        key.formatterXml?.let { xml ->
+        val xml = key.formatterXml
+        if (xml != null) {
             steps.add(EclipseJdtStep(parseEclipseSettings(File(xml.path), key.profile), key.javaRelease))
+        } else if (key.eclipseDefaults) {
+            steps.add(EclipseJdtStep(emptyMap(), key.javaRelease))
         }
-        key.importOrder?.let { importOrder ->
+        val importOrder = key.importOrder
+        val inlineImportOrder = key.inlineImportOrder
+        if (importOrder != null) {
             steps.add(ImportOrderStep.forJava().createFrom(File(importOrder.path)))
+        } else if (inlineImportOrder != null) {
+            steps.add(ImportOrderStep.forJava().createFrom(*inlineImportOrder.toTypedArray()))
         }
         steps.add(TrimTrailingWhitespaceStep.create())
         steps.add(EndWithNewlineStep.create())

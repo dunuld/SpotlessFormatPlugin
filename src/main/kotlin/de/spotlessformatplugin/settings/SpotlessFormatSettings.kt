@@ -27,11 +27,13 @@ class SpotlessFormatSettings : PersistentStateComponent<SpotlessFormatSettings.S
 
     enum class FormatterType {
         ECLIPSE,
-        GOOGLE_JAVA_FORMAT;
+        GOOGLE_JAVA_FORMAT,
+        PALANTIR_JAVA_FORMAT;
 
         override fun toString(): String = when (this) {
             ECLIPSE -> SpotlessBundle.message("settings.formatter.eclipse")
             GOOGLE_JAVA_FORMAT -> SpotlessBundle.message("settings.formatter.gjf")
+            PALANTIR_JAVA_FORMAT -> SpotlessBundle.message("settings.formatter.palantir")
         }
     }
 
@@ -44,6 +46,15 @@ class SpotlessFormatSettings : PersistentStateComponent<SpotlessFormatSettings.S
 
         /** Remove unused imports and sort imports when using Google Java Format (the google-java-format CLI default). */
         var gjfFixImports: Boolean = true
+
+        /** Remove unused imports and sort imports when using palantir-java-format. */
+        var palantirFixImports: Boolean = true
+
+        /**
+         * Optional license header file applied to Java files in every mode (Spotless `licenseHeaderFile`). Resolved
+         * against the project root like the other paths; blank means no license header step.
+         */
+        var licenseHeaderPath: String = ""
         var executeOnSave: Boolean = false
 
         /**
@@ -69,6 +80,20 @@ class SpotlessFormatSettings : PersistentStateComponent<SpotlessFormatSettings.S
          * formatted file (up to the project root). The field name is kept for compatibility with stored settings.
          */
         var spotlessConfigPath: String = ""
+
+        /**
+         * Detect the Spotless Java configuration from `pom.xml` / `build.gradle(.kts)` and use it instead of the
+         * formatter settings above. The IDE settings remain the fallback if nothing (supported) is detected.
+         */
+        var useBuildConfiguration: Boolean = false
+
+        /** Runtime only: the effective settings were derived from a build file (see BuildConfigDetector). */
+        @get:Transient
+        var fromBuildConfiguration: Boolean = false
+
+        /** Runtime only: import order given inline in the build file (`importOrder("java", "javax")`). */
+        @get:Transient
+        var inlineImportOrder: List<String>? = null
 
         /** Show error and warning notifications. */
         var enableNotifications: Boolean = true

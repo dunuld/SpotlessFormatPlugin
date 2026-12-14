@@ -3,9 +3,10 @@ package de.spotlessformatplugin.services
 import com.intellij.openapi.diagnostic.logger
 
 /**
- * google-java-format uses internal `jdk.compiler` APIs. The IDE only opens `com.sun.tools.javac.api` to unnamed
- * modules, so without further access GJF fails with an `IllegalAccessError` at runtime. This opens the required
- * packages to the module that contains the formatter classes (the plugin's unnamed module).
+ * google-java-format and palantir-java-format use internal `jdk.compiler` APIs. The IDE only opens
+ * `com.sun.tools.javac.api` to unnamed modules, so without further access they fail with an `IllegalAccessError` at
+ * runtime. This opens the required packages to the module that contains the formatter classes (the plugin's unnamed
+ * module, shared by both formatters - so granting access once is enough).
  */
 object JdkCompilerAccess {
     private val LOG = logger<JdkCompilerAccess>()
@@ -38,7 +39,7 @@ object JdkCompilerAccess {
                     addOpens.invoke(compilerModule, pkg, targetModule)
                 }
             } catch (e: Exception) {
-                LOG.warn("Could not open jdk.compiler packages for google-java-format", e)
+                LOG.warn("Could not open jdk.compiler packages for the Java formatters", e)
                 throw IllegalStateException("Could not open jdk.compiler packages: ${e.message}", e)
             }
         }

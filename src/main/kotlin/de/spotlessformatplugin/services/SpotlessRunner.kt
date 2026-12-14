@@ -22,6 +22,8 @@ import de.spotlessformatplugin.SpotlessBundle
 import de.spotlessformatplugin.services.formatters.EclipseFormatter
 import de.spotlessformatplugin.services.formatters.GoogleJavaFormatFormatter
 import de.spotlessformatplugin.services.formatters.LineRange
+import de.spotlessformatplugin.services.formatters.LicenseHeaderFormatter
+import de.spotlessformatplugin.services.formatters.PalantirJavaFormatFormatter
 import de.spotlessformatplugin.services.formatters.SpotlessConfigFormatter
 import de.spotlessformatplugin.settings.SpotlessFormatSettings
 import kotlinx.coroutines.CoroutineScope
@@ -45,6 +47,8 @@ class SpotlessRunner(private val project: Project, private val coroutineScope: C
     private val validator = SpotlessSettingsValidator(project, notifier)
     private val eclipseFormatter = EclipseFormatter(project, notifier)
     private val googleJavaFormatFormatter = GoogleJavaFormatFormatter(notifier)
+    private val palantirJavaFormatFormatter = PalantirJavaFormatFormatter(notifier)
+    private val licenseHeaderFormatter = LicenseHeaderFormatter(project, notifier)
     private val spotlessConfigFormatter = SpotlessConfigFormatter(notifier)
 
     /** Releases the cached formatter instances when the project is closed. */
@@ -121,8 +125,10 @@ class SpotlessRunner(private val project: Project, private val coroutineScope: C
         // Computed in the same read action as the text, so the line numbers match the snapshot.
         val changedLines = if (onlyChangedLines) VcsChangedLines.compute(project, file, document) else null
         if (changedLines != null && changedLines.isEmpty()) return null
-        val settings = SpotlessFormatSettings.getInstance(project).state.copy()
-        val configPath = configResolver.resolveConfigPath(settings, file, searchBoundary(file), project.basePath)
+        val boundary = searchBoundary(file)
+        val settings = BuildConfigService.getInstance(project)
+            .effectiveSettings(SpotlessFormatSettings.getInstance(project).state.copy(), file, boundary)
+        val configPath = configResolver.resolveConfigPath(settings, file, boundary, project.basePath)
         return Snapshot(
             file = file,
             document = document,
@@ -140,7 +146,7 @@ class SpotlessRunner(private val project: Project, private val coroutineScope: C
         val file = snapshot.file
         if (!validator.validate(settings, file, snapshot.configPath)) return null
 
-        return if (settings.useSpotlessConfig) {
+        val formatted = if (settings.useSpotlessConfig) {
             spotlessConfigFormatter.format(file, snapshot.text, snapshot.configPath, snapshot.changedLines)
         } else {
             when (settings.formatterType) {
@@ -148,8 +154,13 @@ class SpotlessRunner(private val project: Project, private val coroutineScope: C
                     eclipseFormatter.format(file, snapshot.text, settings, snapshot.javaRelease, snapshot.changedLines)
                 SpotlessFormatSettings.FormatterType.GOOGLE_JAVA_FORMAT ->
                     googleJavaFormatFormatter.format(file, snapshot.text, settings, snapshot.changedLines)
+                SpotlessFormatSettings.FormatterType.PALANTIR_JAVA_FORMAT ->
+                    palantirJavaFormatFormatter.format(file, snapshot.text, settings, snapshot.changedLines)
             }
-        }
+        } ?: return null
+
+        // Like Spotless, the license header step runs after the formatter, in every mode.
+        return licenseHeaderFormatter.format(file, formatted, settings)
     }
 
     /** Must be called inside a write command. */
